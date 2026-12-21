@@ -94,7 +94,7 @@ begin
     v_role := null;
   end loop;
 
-  if(v_count <> 11 or v_scored = 0 then return null; end if;
+  if v_count <> 11 or v_scored = 0 then return null; end if;
   return round(v_total, 2);
 end;
 $$;
