@@ -62,3 +62,18 @@ set player_id = p.id
 from public.players p
 where re.player_id is null
   and lower(trim(re.player_name)) = lower(trim(p.name));
+
+-- Solo gli amministratori globali possono ampliare o correggere il catalogo giocatori.
+drop policy if exists "global admins insert players" on public.players;
+create policy "global admins insert players" on public.players
+  for insert to authenticated with check (
+    exists (select 1 from public.platform_admins a where a.user_id = auth.uid())
+  );
+drop policy if exists "global admins update players" on public.players;
+create policy "global admins update players" on public.players
+  for update to authenticated using (
+    exists (select 1 from public.platform_admins a where a.user_id = auth.uid())
+  ) with check (
+    exists (select 1 from public.platform_admins a where a.user_id = auth.uid())
+  );
+grant insert, update on public.players to authenticated;
