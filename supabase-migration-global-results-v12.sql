@@ -23,6 +23,7 @@ declare
   v_total numeric := 0;
   v_subs integer := 0;
   v_count integer := 0;
+  v_scored integer := 0;
   v_used uuid[] := '{}';
 begin
   select lineup into v_lineup
@@ -88,12 +89,12 @@ begin
       end loop;
     end if;
 
-    if v_points is not null then v_total := v_total + v_points; end if;
+    if v_points is not null then v_total := v_total + v_points; v_scored := v_scored + 1; end if;
     v_points := null;
     v_role := null;
   end loop;
 
-  if v_count <> 11 then return null; end if;
+  if(v_count <> 11 or v_scored = 0 then return null; end if;
   return round(v_total, 2);
 end;
 $$;
