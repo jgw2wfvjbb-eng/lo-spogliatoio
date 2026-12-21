@@ -536,6 +536,7 @@ update public.roster_entries re
 set player_name=p.name, player_club=p.club, player_role=p.role, photo_url=p.photo_url
 from public.players p where p.id=re.player_id and re.player_name is null;
 alter table public.roster_entries alter column player_name set not null;
+alter table public.roster_entries drop constraint if exists roster_entries_role_check;
 alter table public.roster_entries add constraint roster_entries_role_check
 check (player_role is null or player_role in ('P','D','C','A'));
 create index if not exists roster_entries_league_team_idx on public.roster_entries(league_id,team_id);
