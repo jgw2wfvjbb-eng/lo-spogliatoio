@@ -1,3 +1,9 @@
+-- INSTALLAZIONE ATOMICA: in caso di errore, PostgreSQL annulla tutte le modifiche.
+-- Incollare l'intero file nel SQL Editor ed eseguire una sola volta.
+-- Non interrompere l'esecuzione mentre è in corso.
+
+begin;
+
 -- ============================================================
 -- 1/12: supabase-schema.sql
 -- ============================================================
@@ -976,3 +982,5 @@ create trigger lineup_recalculate_global_results
 after insert or update or delete on public.lineups
 for each row execute function public.on_lineup_change_recalculate_results();
 revoke all on function public.on_lineup_change_recalculate_results() from public, anon, authenticated;
+
+commit;
