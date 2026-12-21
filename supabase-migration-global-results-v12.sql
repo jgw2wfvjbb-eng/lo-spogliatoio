@@ -165,3 +165,47 @@ for each row execute function public.on_global_player_performance_change();
 revoke all on function public.global_fantasy_team_points(uuid,uuid,text,integer) from public, anon, authenticated;
 revoke all on function public.refresh_global_score_results(text,integer) from public, anon, authenticated;
 revoke all on function public.on_global_player_performance_change() from public, anon, authenticated;
+
+-- Se una formazione viene modificata dopo la pubblicazione dei voti, aggiorna subito il risultato.
+create or replace function public.on_lineup_change_recalculate_results()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_league uuid;
+  v_round integer;
+  v_season text;
+begin
+  if tg_op = 'DELETE' then
+    v_league := old.league_id;
+    v_round := old.matchday;
+  else
+    v_league := new.league_id;
+    v_round := new.matchday;
+  end if;
+  for v_season in
+    select distinct season from public.matches
+    where league_id = v_league and matchday = v_round
+  loop
+    perform public.refresh_global_score_results(v_season, v_round);
+  end loop;
+  if tg_op = 'UPDATE' and
+     (old.league_id is distinct from new.league_id or old.matchday is distinct from new.matchday) then
+    for v_season in
+      select distinct season from public.matches
+      where league_id = old.league_id and matchday = old.matchday
+    loop
+      perform public.refresh_global_score_results(v_season, old.matchday);
+    end loop;
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$$;
+drop trigger if exists lineup_recalculate_global_results on public.lineups;
+create trigger lineup_recalculate_global_results
+after insert or update or delete on public.lineups
+for each row execute function public.on_lineup_change_recalculate_results();
+revoke all on function public.on_lineup_change_recalculate_results() from public, anon, authenticated;
