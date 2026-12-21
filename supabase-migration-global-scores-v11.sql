@@ -54,3 +54,11 @@ grant select, insert, update, delete on public.global_player_performances to aut
 -- IMPORTANTE: assegnare il primo amministratore globale sostituendo l'UUID
 -- con l'ID utente letto da Authentication > Users in Supabase:
 -- insert into public.platform_admins(user_id) values ('UUID-UTENTE-ADMIN');
+
+-- Collega automaticamente le rose esistenti al catalogo quando il nome coincide esattamente.
+-- Le righe non abbinate restano non collegate e richiedono una verifica manuale.
+update public.roster_entries re
+set player_id = p.id
+from public.players p
+where re.player_id is null
+  and lower(trim(re.player_name)) = lower(trim(p.name));
