@@ -11,34 +11,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Extract and diagnose inline script
+      - name: Extract and locate syntax error
         run: |
           python3 - <<'PY'
-          import re, subprocess
+          import re
           from pathlib import Path
           html = Path("index.html").read_text(encoding="utf-8")
           scripts = re.findall(r"<script[^>]*>\s*(.*?)</script>", html, re.S | re.I)
           if not scripts:
               raise SystemExit("Inline script not found")
-          source = scripts[-1]
-          Path("/tmp/app-inline.js").write_text(source, encoding="utf-8")
-          print(f"Extracted {len(source)} characters")
-          p = subprocess.run(["node", "--check", "/tmp/app-inline.js"], text=True, capture_output=True)
-          if p.returncode:
-              lines = p.stderr.splitlines()
-              for i, line in enumerate(lines):
-                  if "SyntaxError:" in line:
-                      src = lines[i-2] if i >= 2 else ""
-                      caret = lines[i-1] if i >= 1 else ""
-                      col = caret.find("^")
-                      prefix = re.match(r"^\d+\s*\|\s*", src)
-                      if prefix:
-                          col -= len(prefix.group(0))
-                      print("NODE_ERROR:", line)
-                      print("CARET_COLUMN:", col)
-                      print("SOURCE_CONTEXT:", repr(src[max(0,col-100):col+100]))
-                      break
-              print(p.stderr[-2000:])
-              raise SystemExit(p.returncode)
-          print("JavaScript syntax OK")
+          Path("/tmp/app-inline.js").write_text(scripts[-1], encoding="utf-8")
+          print(f"Extracted {len(scripts[-1])} characters")
           PY
+          npm install --no-save acorn
+          node - <<'JS'
+          const fs = require('fs');
+          const acorn = require('acorn');
+          const s = fs.readFileSync('/tmp/app-inline.js','utf8');
+          try { acorn.parse(s,{ecmaVersion:'latest',allowAwaitOutsideFunction:false}); console.log('JavaScript syntax OK'); }
+          catch(e) {
+            const p=e.pos ?? 0, line=e.loc?.line ?? 1, col=e.loc?.column ?? 0;
+            console.log('PARSE_ERROR:',e.message,'LINE:',line,'COLUMN:',col,'OFFSET:',p);
+            console.log('CONTEXT:',JSON.stringify(s.slice(Math.max(0,p-180),Math.min(s.length,p+180))));
+            process.exit(1);
+          }
+          JS
