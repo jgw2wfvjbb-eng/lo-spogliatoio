@@ -32,7 +32,7 @@ jobs:
           await page.waitForTimeout(1200);
           const initial=await page.locator('#app').innerText();
           if(!initial.trim()) throw new Error('Home vuota: #app non contiene contenuto');
-          for (const tab of ['league','paper','home','trophies']) {
+          for (const tab of ['league','paper','home','squad']) {
             await page.locator('[data-tab="'+tab+'"]').click();
             await page.waitForTimeout(150);
             const content=await page.locator('#app').innerText();
