@@ -1,0 +1,51 @@
+name: Browser smoke test
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install browser test tools
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Serve app
+        run: |
+          python3 -m http.server 4173 >/tmp/lo-spogliatoio-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+      - name: Test navigation and runtime
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          const browser = await chromium.launch({headless:true});
+          const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+          const errors=[];
+          page.on('pageerror',e=>errors.push(e.message));
+          await page.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});
+          await page.waitForTimeout(1200);
+          const initial=await page.locator('#app').innerText();
+          if(!initial.trim()) throw new Error('Home vuota: #app non contiene contenuto');
+          for (const tab of ['league','paper','home','trophies']) {
+            await page.locator('[data-tab="'+tab+'"]').click();
+            await page.waitForTimeout(150);
+            const content=await page.locator('#app').innerText();
+            if(!content.trim()) throw new Error('Schermata vuota: '+tab);
+          }
+          await page.getByRole('button',{name:/ACCOUNT/i}).click();
+          await page.waitForTimeout(150);
+          if(!(await page.locator('#app').innerText()).trim()) throw new Error('Account vuoto');
+          await page.getByRole('button',{name:/CREA/i}).click();
+          if(await page.locator('#actionSheet').evaluate(el=>el.classList.contains('hide'))) throw new Error('Menu CREA non si apre');
+          await page.getByRole('button',{name:/Chiudi/i}).click();
+          if(!(await page.locator('#actionSheet').evaluate(el=>el.classList.contains('hide')))) throw new Error('Menu CREA non si chiude');
+          if(errors.length) throw new Error('Errori JavaScript runtime: '+errors.join(' | '));
+          console.log('OK: Home, Classifica, Giornale, Trofei, Account e menu CREA. Nessun errore runtime.');
+          await browser.close();
+          JS
