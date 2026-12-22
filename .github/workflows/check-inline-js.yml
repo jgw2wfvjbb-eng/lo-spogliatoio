@@ -11,16 +11,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Extract and check inline script
+      - name: Extract and diagnose inline script
         run: |
           python3 - <<'PY'
-          import re
+          import re, subprocess
           from pathlib import Path
           html = Path("index.html").read_text(encoding="utf-8")
           scripts = re.findall(r"<script[^>]*>\s*(.*?)</script>", html, re.S | re.I)
           if not scripts:
               raise SystemExit("Inline script not found")
-          Path("/tmp/app-inline.js").write_text(scripts[-1], encoding="utf-8")
-          print(f"Extracted {len(scripts[-1])} characters")
+          source = scripts[-1]
+          Path("/tmp/app-inline.js").write_text(source, encoding="utf-8")
+          print(f"Extracted {len(source)} characters")
+          p = subprocess.run(["node", "--check", "/tmp/app-inline.js"], text=True, capture_output=True)
+          if p.returncode:
+              lines = p.stderr.splitlines()
+              for i, line in enumerate(lines):
+                  if "SyntaxError:" in line:
+                      src = lines[i-2] if i >= 2 else ""
+                      caret = lines[i-1] if i >= 1 else ""
+                      col = caret.find("^")
+                      prefix = re.match(r"^\d+\s*\|\s*", src)
+                      if prefix:
+                          col -= len(prefix.group(0))
+                      print("NODE_ERROR:", line)
+                      print("CARET_COLUMN:", col)
+                      print("SOURCE_CONTEXT:", repr(src[max(0,col-100):col+100]))
+                      break
+              print(p.stderr[-2000:])
+              raise SystemExit(p.returncode)
+          print("JavaScript syntax OK")
           PY
-          node --check /tmp/app-inline.js
