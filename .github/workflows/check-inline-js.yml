@@ -1,0 +1,26 @@
+name: Check inline JavaScript
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract and check inline script
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>\\s*(.*?)</script>", html, re.S | re.I)
+          if not scripts:
+              raise SystemExit("Inline script not found")
+          Path("/tmp/app-inline.js").write_text(scripts[-1], encoding="utf-8")
+          print(f"Extracted {len(scripts[-1])} characters")
+          PY
+          node --check /tmp/app-inline.js
