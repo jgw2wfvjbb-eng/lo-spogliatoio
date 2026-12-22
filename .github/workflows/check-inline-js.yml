@@ -17,7 +17,7 @@ jobs:
           import re
           from pathlib import Path
           html = Path("index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script>\\s*(.*?)</script>", html, re.S | re.I)
+          scripts = re.findall(r"<script[^>]*>\s*(.*?)</script>", html, re.S | re.I)
           if not scripts:
               raise SystemExit("Inline script not found")
           Path("/tmp/app-inline.js").write_text(scripts[-1], encoding="utf-8")
