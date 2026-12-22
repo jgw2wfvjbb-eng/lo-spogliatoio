@@ -32,7 +32,7 @@ jobs:
           await page.waitForTimeout(1200);
           const initial=await page.locator('#app').innerText();
           if(!initial.trim()) throw new Error('Home vuota: #app non contiene contenuto');
-          for (const tab of ['league','paper','home','squad']) {
+          for (const tab of ['league','paper','home','lineups']) {
             await page.locator('[data-tab="'+tab+'"]').click();
             await page.waitForTimeout(150);
             const content=await page.locator('#app').innerText();
@@ -47,6 +47,14 @@ jobs:
             const content=await page.locator('#app').innerText();
             if(!content.trim()) throw new Error('Schermata vuota: '+tab);
           }
+          await page.evaluate(()=>go('profile'));
+          await page.waitForTimeout(120);
+          if(!(await page.locator('#kitPreview').count())) throw new Error('Anteprima maglia assente nel profilo');
+          if(!(await page.locator('#app').innerText()).includes('LA TUA SQUADRA')) throw new Error('Sezione squadra assente nel profilo');
+          await page.evaluate(()=>go('lineups'));
+          await page.waitForTimeout(100);
+          await page.locator('.back-control').click();
+          if(!(await page.locator('#kitPreview').count())) throw new Error('Pulsante indietro non ripristina il profilo');
           await page.evaluate(()=>go('home'));
           await page.waitForTimeout(100);
           await page.getByRole('button',{name:'Crea',exact:true}).click();
@@ -54,6 +62,6 @@ jobs:
           await page.getByRole('button',{name:/Chiudi/i}).click();
           if(!(await page.locator('#actionSheet').evaluate(el=>el.classList.contains('hide')))) throw new Error('Menu CREA non si chiude');
           if(errors.length) throw new Error('Errori JavaScript runtime: '+errors.join(' | '));
-          console.log('OK: Home, Classifica, Giornale, Trofei, Account e menu CREA. Nessun errore runtime.');
+          console.log('OK: navigazione, Formazione, profilo/squadra, anteprima maglia, indietro e menu CREA. Nessun errore runtime.');
           await browser.close();
           JS
