@@ -41,7 +41,7 @@ jobs:
           await page.getByRole('button',{name:/ACCOUNT/i}).click();
           await page.waitForTimeout(150);
           if(!(await page.locator('#app').innerText()).trim()) throw new Error('Account vuoto');
-          await page.getByRole('button',{name:/CREA/i}).click();
+          await page.getByRole('button',{name:'Crea',exact:true}).click();
           if(await page.locator('#actionSheet').evaluate(el=>el.classList.contains('hide'))) throw new Error('Menu CREA non si apre');
           await page.getByRole('button',{name:/Chiudi/i}).click();
           if(!(await page.locator('#actionSheet').evaluate(el=>el.classList.contains('hide')))) throw new Error('Menu CREA non si chiude');
