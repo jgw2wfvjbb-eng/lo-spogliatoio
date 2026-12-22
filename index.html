@@ -70,7 +70,7 @@ async function resetPasswordCloud(){
   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href});cloudMessage=error?error.message:'Se l’email è registrata, riceverai le istruzioni per reimpostare la password.';render();
 }
 async function signOutCloud(){await sb.auth.signOut();sbUser=null;sbSession=null;cloudLeagues=[];cloudMessage='Sei uscito.';render()}
-async async function loadCloudLeagues(){
+async function loadCloudLeagues(){
   if(!sbUser)return;
   const {data,error}=await sb.from('memberships').select('role,status,team_id,teams(name),leagues(id,name,invite_code,season)').eq('user_id',sbUser.id).eq('status','active');
   cloudLeagues=error?[]:(data||[]);cloudTeams=[];sharedOffers=[];isPlatformAdmin=false;globalPerformances=[];globalCatalogPlayers=[];if(!error){const ga=await sb.from('platform_admins').select('user_id').eq('user_id',sbUser.id).maybeSingle();isPlatformAdmin=!ga.error&&!!ga.data;}if(error)cloudMessage='Accesso attivo, ma non riesco a leggere le leghe: '+error.message;
