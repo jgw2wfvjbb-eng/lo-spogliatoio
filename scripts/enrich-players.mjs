@@ -118,6 +118,19 @@ async function enrich(item) {
   return { status:photo ? "needs_review" : "completed", error:photo ? null : "Metadati recuperati; nessuna foto Commons con licenza disponibile" };
 }
 
+// Backfill the queue for roster entries that existed before this worker was installed.
+const roster = await db("roster_entries?select=id,player_id,player_name,player_club,player_role&limit=1000");
+if (roster.length) {
+  const seed = roster.filter(x => x.player_name).map(x => ({
+    roster_entry_id:x.id, player_id:x.player_id, player_name:x.player_name,
+    player_club:x.player_club, player_role:x.player_role
+  }));
+  if (seed.length) await db("player_enrichment_queue?on_conflict=roster_entry_id", {
+    method:"POST", headers:{ Prefer:"resolution=ignore-duplicates,return=minimal" },
+    body:JSON.stringify(seed)
+  });
+}
+ 
 const pending = await db("player_enrichment_queue?select=id,roster_entry_id,player_id,player_name,player_club,player_role,attempts&status=eq.pending&order=created_at.asc&limit=20");
 console.log(`Queue: ${pending.length} elementi da elaborare`);
 let done=0, review=0, failed=0;
