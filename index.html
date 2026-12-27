@@ -65,6 +65,7 @@ function account(){
   }
   return `${head('AREA PERSONALE','Il tuo account','Sei autenticato. Crea una nuova lega oppure entra in una lega con codice invito.')}
   <div class="account-hero"><span class="pill">ACCESSO ATTIVO</span><h3 style="margin:10px 0 3px">${esc(sbUser.email||'Utente')}</h3><p class="account-note">ID account: ${esc(sbUser.id.slice(0,8))}…</p><button class="btn secondary small" onclick="signOutCloud()">Esci</button></div>
+  <div class="card"><div class="section" style="margin-top:0">Importa la tua rosa dalla demo</div><p class="account-note">Se avevi già creato rose su questo dispositivo prima di collegare Supabase, puoi trasferire qui i giocatori della tua squadra. L'importazione non cancella i dati locali e salta i doppioni. Ogni altro partecipante dovrà importare la propria rosa dal suo account.</p><button class="btn" onclick="importLocalRosterToCloud()">Verifica e importa la mia rosa</button><p class="account-note" id="rosterImportStatus"></p></div>
   <div class="card"><div class="section" style="margin-top:0">Crea una lega</div><label>Nome della lega</label><input id="newLeagueName" class="field" placeholder="Es. FantaFighe 2026/27"><label>Nome della tua squadra</label><input id="newTeamName" class="field" placeholder="Es. Joga Benito"><button class="btn" onclick="createCloudLeague()">Crea lega e genera codice</button></div>
   <div class="card"><div class="section" style="margin-top:0">Entra in una lega</div><label>Codice invito</label><input id="joinCode" class="field" placeholder="Inserisci il codice"><label>Nome della tua squadra</label><input id="joinTeamName" class="field" placeholder="Nome squadra"><button class="btn secondary" onclick="joinCloudLeague()">Entra nella lega</button></div>
   <div class="section">Le tue leghe</div>${cloudLeagues.length?cloudLeagues.map(x=>`<div class="cloud-row"><b>${esc(x.leagues?.name||'Lega')}</b><p class="account-note">Squadra: ${esc(x.teams?.name||'Non assegnata')} · Ruolo: ${esc(x.role||'partecipante')}</p><span class="cloud-code">${esc(x.leagues?.invite_code||'')}</span></div>`).join(''):'<div class="empty">Non fai ancora parte di una lega. Creane una o usa un codice invito.</div>'}
@@ -100,6 +101,33 @@ async function resetPasswordCloud(){
   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href});cloudMessage=error?error.message:'Se l’email è registrata, riceverai le istruzioni per reimpostare la password.';render();
 }
 async function signOutCloud(){await sb.auth.signOut();sbUser=null;sbSession=null;cloudLeagues=[];cloudMessage='Sei uscito.';render()}
+async function importLocalRosterToCloud(){
+  if(!sbUser||!sb||!cloudLeagues.length){alert('Accedi e assicurati di appartenere a una lega prima di importare.');return}
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('lospo_v11')||'null')}catch(e){}
+  const localPlayers=Array.isArray(saved?.players)?saved.players:[];
+  if(!localPlayers.length){alert('Non trovo una rosa salvata in locale su questo dispositivo.');return}
+  const ownTeams=cloudTeams.filter(t=>t.manager_id===sbUser.id);
+  if(!ownTeams.length){alert('Non trovo una squadra cloud assegnata al tuo account in questa lega.');return}
+  const leagueId=cloudLeagues[0].leagues.id;
+  const {data:existing,error:readError}=await sb.from('roster_entries').select('team_id,player_name,player_club').eq('league_id',leagueId);
+  if(readError){alert('Non riesco a leggere la rosa cloud: '+readError.message);return}
+  const normRoster=s=>String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('it').replace(/\\s+/g,' ').trim();
+  const candidates=localPlayers.filter(p=>ownTeams.some(t=>normRoster(t.name)===normRoster(p.owner))&&String(p.name||'').trim());
+  const pending=candidates.filter(p=>!(existing||[]).some(x=>ownTeams.some(t=>t.id===x.team_id&&normRoster(t.name)===normRoster(p.owner))&&normRoster(x.player_name)===normRoster(p.name)&&normRoster(x.player_club)===normRoster(p.club)));
+  if(!candidates.length){alert('La copia locale non contiene giocatori assegnati a una squadra gestita da questo account.');return}
+  if(!pending.length){alert('La tua rosa cloud contiene già tutti i giocatori locali riconosciuti.');return}
+  const teamNames=[...new Set(pending.map(p=>p.owner))].join(', ');
+  if(!confirm('Importare '+pending.length+' giocatori per '+teamNames+' nella lega '+(cloudLeagues[0].leagues.name||'attiva')+'? I dati locali resteranno intatti.'))return;
+  const rows=pending.map(p=>{
+    const team=ownTeams.find(t=>normRoster(t.name)===normRoster(p.owner));
+    const matches=globalCatalogPlayers.filter(x=>normRoster(x.name)===normRoster(p.name)&&(!p.club||!x.club||normRoster(x.club)===normRoster(p.club)));
+    return {league_id:leagueId,team_id:team.id,player_id:matches.length===1?matches[0].id:null,player_name:String(p.name).trim(),player_club:String(p.club||'').trim(),player_role:['P','D','C','A'].includes(String(p.role||'').toUpperCase())?String(p.role).toUpperCase():'C',purchase_price:Math.max(0,Number(p.price)||0),photo_url:null};
+  });
+  const {error}=await sb.from('roster_entries').insert(rows);
+  if(error){alert('Importazione non riuscita: '+error.message);return}
+  await loadCloudLeagues();render();alert('Importazione completata: '+rows.length+' giocatori trasferiti. La coda di arricchimento verrà alimentata automaticamente.');
+}
 async function loadCloudLeagues(){
   if(!sbUser)return;
   const {data,error}=await sb.from('memberships').select('role,status,team_id,teams(name),leagues(id,name,invite_code,season)').eq('user_id',sbUser.id).eq('status','active');
