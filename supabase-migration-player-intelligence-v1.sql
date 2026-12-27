@@ -101,3 +101,11 @@ on public.roster_entries
 for each row execute function public.enqueue_player_enrichment();
 
 revoke all on function public.enqueue_player_enrichment() from public, anon, authenticated;
+
+-- Worker server-side (GitHub Actions): grants espliciti per il ruolo service_role.
+-- RLS resta attiva; service_role la bypassa, ma ha comunque bisogno dei GRANT SQL.
+grant usage on schema public to service_role;
+grant select, update on public.roster_entries to service_role;
+grant select on public.players to service_role;
+grant insert, update on public.player_profiles to service_role;
+grant select, insert, update on public.player_enrichment_queue to service_role;
