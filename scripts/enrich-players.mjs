@@ -1,5 +1,5 @@
 // Lo Spogliatoio · free player metadata enrichment worker
-// Uses Wikidata + Wikimedia Commons only. It never guesses an identity:
+// Reads the live roster after cloud import; uses Wikidata + Wikimedia Commons only. It never guesses an identity:
 // catalog links and Wikidata matches must be exact; ambiguous cases go to review.
 import sharp from "sharp";
 
