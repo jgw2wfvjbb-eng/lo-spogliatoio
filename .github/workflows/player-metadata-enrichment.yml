@@ -1,4 +1,5 @@
 name: Player metadata enrichment
+# Re-run after the Joga Benito roster import
 on:
   workflow_dispatch:
   push:
