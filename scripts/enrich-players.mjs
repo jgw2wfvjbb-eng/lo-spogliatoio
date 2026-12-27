@@ -118,19 +118,32 @@ async function enrich(item) {
   return { status:photo ? "needs_review" : "completed", error:photo ? null : "Metadati recuperati; nessuna foto Commons con licenza disponibile" };
 }
 
-// Backfill the queue for roster entries that existed before this worker was installed.
-const roster = await db("roster_entries?select=id,player_id,player_name,player_club,player_role&limit=1000");
-if (roster.length) {
-  const seed = roster.filter(x => x.player_name).map(x => ({
+// Backfill paginato: non fermarsi alle prime 1.000 voci di rosa.
+let roster = [];
+for (let offset = 0; ; offset += 1000) {
+  const page = await db(`roster_entries?select=id,player_id,player_name,player_club,player_role&order=created_at.asc&limit=1000&offset=${offset}`);
+  roster.push(...page);
+  if (page.length < 1000) break;
+}
+const namedRoster = roster.filter(x => String(x.player_name || "").trim());
+console.log(`Diagnostica rosa: ${roster.length} voci totali, ${namedRoster.length} con player_name`);
+if (namedRoster.length) {
+  const seed = namedRoster.map(x => ({
     roster_entry_id:x.id, player_id:x.player_id, player_name:x.player_name,
     player_club:x.player_club, player_role:x.player_role
   }));
-  if (seed.length) await db("player_enrichment_queue?on_conflict=roster_entry_id", {
+  await db("player_enrichment_queue?on_conflict=roster_entry_id", {
     method:"POST", headers:{ Prefer:"resolution=ignore-duplicates,return=minimal" },
     body:JSON.stringify(seed)
   });
 }
- 
+const queueStats = await db("player_enrichment_queue?select=status&limit=5000");
+const statusCounts = queueStats.reduce((acc, row) => {
+  acc[row.status] = (acc[row.status] || 0) + 1;
+  return acc;
+}, {});
+console.log(`Diagnostica coda: ${JSON.stringify(statusCounts)}`);
+
 const pending = await db("player_enrichment_queue?select=id,roster_entry_id,player_id,player_name,player_club,player_role,attempts&status=eq.pending&order=created_at.asc&limit=20");
 console.log(`Queue: ${pending.length} elementi da elaborare`);
 let done=0, review=0, failed=0;
