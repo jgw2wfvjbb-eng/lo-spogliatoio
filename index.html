@@ -66,7 +66,7 @@ function account(){
   }
   return `${head('AREA PERSONALE','Il tuo account','Sei autenticato. Crea una nuova lega oppure entra in una lega con codice invito.')}
   <div class="account-hero"><span class="pill">ACCESSO ATTIVO</span><h3 style="margin:10px 0 3px">${esc(sbUser.email||'Utente')}</h3><p class="account-note">ID account: ${esc(sbUser.id.slice(0,8))}…</p><button class="btn secondary small" onclick="signOutCloud()">Esci</button></div>
-  <div class="card"><div class="section" style="margin-top:0">Trasferisci la rosa vera di Joga Benito</div><p class="account-note">Seleziona la lega FantaFighe da usare. Prima mostreremo quanti giocatori locali sono riconosciuti; nessun dato verrà trasferito senza la tua conferma.</p><label for="rosterTargetLeague">Lega di destinazione</label><select id="rosterTargetLeague" class="field">${cloudLeagues.map(m=>'<option value="'+esc(m.leagues?.id||'')+'">'+esc(m.leagues?.name||'Lega')+' · '+esc(m.teams?.name||'Squadra')+' · '+esc(m.leagues?.invite_code||'')+'</option>').join('')}</select><button class="btn" onclick="previewLocalRosterImport()">Verifica la rosa locale</button><p class="account-note" id="rosterImportStatus"></p></div>
+  <div class="card"><div class="section" style="margin-top:0">Trasferisci la rosa vera di Joga Benito</div><p class="account-note">Ho inserito la rosa che mi hai fornito: 25 giocatori, 3 portieri, 8 difensori, 8 centrocampisti e 6 attaccanti. Seleziona la lega FantaFighe corretta; prima del trasferimento vedrai quanti sono già presenti. Nessun dato viene trasferito senza conferma.</p><label for="rosterTargetLeague">Lega di destinazione</label><select id="rosterTargetLeague" class="field">${cloudLeagues.map(m=>'<option value="'+esc(m.leagues?.id||'')+'">'+esc(m.leagues?.name||'Lega')+' · '+esc(m.teams?.name||'Squadra')+' · '+esc(m.leagues?.invite_code||'')+'</option>').join('')}</select><button class="btn" onclick="previewLocalRosterImport()">Verifica la rosa locale</button><p class="account-note" id="rosterImportStatus"></p></div>
   <div class="card"><div class="section" style="margin-top:0">Crea una lega</div><label>Nome della lega</label><input id="newLeagueName" class="field" placeholder="Es. FantaFighe 2026/27"><label>Nome della tua squadra</label><input id="newTeamName" class="field" placeholder="Es. Joga Benito"><button class="btn" onclick="createCloudLeague()">Crea lega e genera codice</button></div>
   <div class="card"><div class="section" style="margin-top:0">Entra in una lega</div><label>Codice invito</label><input id="joinCode" class="field" placeholder="Inserisci il codice"><label>Nome della tua squadra</label><input id="joinTeamName" class="field" placeholder="Nome squadra"><button class="btn secondary" onclick="joinCloudLeague()">Entra nella lega</button></div>
   <div class="section">Le tue leghe</div>${cloudLeagues.length?cloudLeagues.map(x=>`<div class="cloud-row"><b>${esc(x.leagues?.name||'Lega')}</b><p class="account-note">Squadra: ${esc(x.teams?.name||'Non assegnata')} · Ruolo: ${esc(x.role||'partecipante')}</p><span class="cloud-code">${esc(x.leagues?.invite_code||'')}</span></div>`).join(''):'<div class="empty">Non fai ancora parte di una lega. Creane una o usa un codice invito.</div>'}
@@ -102,37 +102,55 @@ async function resetPasswordCloud(){
   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:'https://jgw2wfvjbb-eng.github.io/lo-spogliatoio/'});cloudMessage=error?error.message:'Se l’email è registrata, riceverai le istruzioni per reimpostare la password.';render();
 }
 async function signOutCloud(){await sb.auth.signOut();sbUser=null;sbSession=null;cloudLeagues=[];cloudMessage='Sei uscito.';render()}
-function localRosterImportData(){
-  let saved=null;
-  try{saved=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('lospo_v11')||'null')}catch(e){}
-  const localPlayers=Array.isArray(saved?.players)?saved.players:[];
-  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('it').replace(/\s+/g,' ').trim();
-  return {localPlayers,norm};
-}
+const JOGA_BENITO_ROSTER=[
+  {name:'Martinez J',role:'P',club:'Inter'},
+  {name:'Di Gennaro R',role:'P',club:'Inter'},
+  {name:'Provedel',role:'P',club:'Inter'},
+  {name:'Dimarco',role:'D',club:'Inter'},
+  {name:'Stones',role:'D',club:'Inter'},
+  {name:'Scalvini',role:'D',club:'Atalanta'},
+  {name:'Kempf',role:'D',club:'Como'},
+  {name:'Dodo D',role:'D',club:'Fiorentina'},
+  {name:'Gallo',role:'D',club:'Lecce'},
+  {name:'Monterisi',role:'D',club:'Frosinone'},
+  {name:'Comuzzo',role:'D',club:'Torino'},
+  {name:'Orsolini',role:'C',club:'Bologna'},
+  {name:'Barella',role:'C',club:'Inter'},
+  {name:'De Bruyne',role:'C',club:'Napoli'},
+  {name:'Frattesi',role:'C',club:'Lazio'},
+  {name:'Mandragora',role:'C',club:'Torino'},
+  {name:"Bernabé",role:'C',club:'Parma'},
+  {name:'Maldini D',role:'C',club:'Cagliari'},
+  {name:'Modric',role:'C',club:'Milan'},
+  {name:'Kean',role:'A',club:'Como'},
+  {name:'Simeone',role:'A',club:'Torino'},
+  {name:'Beto',role:'A',club:'Fiorentina'},
+  {name:'Esposito S',role:'A',club:'Sassuolo'},
+  {name:'Cutrone',role:'A',club:'Monza'},
+  {name:'Cancellieri',role:'A',club:'Lazio'}
+];
 async function previewLocalRosterImport(){
   const status=document.getElementById('rosterImportStatus');
   const targetId=document.getElementById('rosterTargetLeague')?.value;
   const membership=cloudLeagues.find(m=>m.leagues?.id===targetId);
   if(!sbUser||!sb||!membership){if(status)status.textContent='Accedi e seleziona una lega valida.';return}
-  const {localPlayers,norm}=localRosterImportData();
   const team=cloudTeams.find(t=>t.id===membership.team_id);
-  if(!team){if(status)status.textContent='Non trovo la tua squadra nella lega selezionata.';return}
-  const candidates=localPlayers.filter(p=>norm(p.owner)===norm(team.name)&&String(p.name||'').trim());
+  if(!team||String(team.name).trim().toLocaleLowerCase('it')!=='joga benito'){if(status)status.textContent='La lega selezionata non contiene la squadra Joga Benito. Nessun dato trasferito.';return}
+  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('it').replace(/[^a-z0-9]/g,'');
   const {data:existing,error}=await sb.from('roster_entries').select('player_name,player_club').eq('league_id',membership.leagues.id).eq('team_id',team.id);
   if(error){if(status)status.textContent='Errore durante la verifica: '+error.message;return}
-  const pending=candidates.filter(p=>!(existing||[]).some(x=>norm(x.player_name)===norm(p.name)&&norm(x.player_club)===norm(p.club)));
-  const summary='Rosa locale: '+candidates.length+' giocatori riconosciuti. Già online: '+(candidates.length-pending.length)+'. Da trasferire: '+pending.length+'. Lega: '+membership.leagues.name+' ('+membership.leagues.invite_code+').';
+  const pending=JOGA_BENITO_ROSTER.filter(p=>!(existing||[]).some(x=>norm(x.player_name)===norm(p.name)&&norm(x.player_club)===norm(p.club)));
+  const summary='Rosa verificata: '+JOGA_BENITO_ROSTER.length+' giocatori (3 P, 8 D, 8 C, 6 A). Già online: '+(JOGA_BENITO_ROSTER.length-pending.length)+'. Da trasferire: '+pending.length+'. Destinazione: '+membership.leagues.name+' · '+membership.leagues.invite_code+'.';
   if(status)status.textContent=summary;
-  if(!candidates.length)return;
   if(!pending.length)return;
-  if(!confirm(summary+'\nVuoi trasferire questi '+pending.length+' giocatori? I dati locali resteranno intatti.'))return;
+  if(!confirm(summary+'\nConfermi il trasferimento? I dati locali resteranno intatti.'))return;
   const rows=pending.map(p=>{
     const matches=globalCatalogPlayers.filter(x=>norm(x.name)===norm(p.name)&&(!p.club||!x.club||norm(x.club)===norm(p.club)));
-    return {league_id:membership.leagues.id,team_id:team.id,player_id:matches.length===1?matches[0].id:null,player_name:String(p.name).trim(),player_club:String(p.club||'').trim(),player_role:['P','D','C','A'].includes(String(p.role||'').toUpperCase())?String(p.role).toUpperCase():'C',purchase_price:Math.max(0,Number(p.price)||0),photo_url:null};
+    return {league_id:membership.leagues.id,team_id:team.id,player_id:matches.length===1?matches[0].id:null,player_name:p.name,player_club:p.club,player_role:p.role,purchase_price:0,photo_url:null};
   });
   const {error:insertError}=await sb.from('roster_entries').insert(rows);
   if(insertError){if(status)status.textContent='Importazione non riuscita: '+insertError.message;return}
-  await loadCloudLeagues();render();alert('Trasferiti '+rows.length+' giocatori nella lega '+membership.leagues.name+'. I dati locali sono rimasti intatti.');
+  await loadCloudLeagues();render();alert('Trasferiti '+rows.length+' giocatori. Rosa Joga Benito completa: 25 elementi.');
 }
 async function loadCloudLeagues(){
   if(!sbUser)return;
