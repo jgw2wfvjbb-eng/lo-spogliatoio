@@ -87,7 +87,7 @@ async function connectCloud(){
 async function signUpCloud(){
   const email=(document.getElementById('authEmail')?.value||'').trim(),password=document.getElementById('authPassword')?.value||'',name=(document.getElementById('authName')?.value||'').trim();
   if(!email||password.length<8){alert('Inserisci email e password di almeno 8 caratteri.');return}
-  const {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:name}}});
+  const {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:name},emailRedirectTo:'https://jgw2wfvjbb-eng.github.io/lo-spogliatoio/'}});
   cloudMessage=error?error.message:(data.session?'Account creato!':'Account creato. Controlla la tua email per confermare la registrazione.');
   if(data.session){sbSession=data.session;sbUser=data.user;await loadCloudLeagues()}render();
 }
@@ -98,7 +98,7 @@ async function signInCloud(){
 }
 async function resetPasswordCloud(){
   const email=(document.getElementById('authEmail')?.value||'').trim();if(!email){alert('Inserisci prima la tua email.');return}
-  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href});cloudMessage=error?error.message:'Se l’email è registrata, riceverai le istruzioni per reimpostare la password.';render();
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:'https://jgw2wfvjbb-eng.github.io/lo-spogliatoio/'});cloudMessage=error?error.message:'Se l’email è registrata, riceverai le istruzioni per reimpostare la password.';render();
 }
 async function signOutCloud(){await sb.auth.signOut();sbUser=null;sbSession=null;cloudLeagues=[];cloudMessage='Sei uscito.';render()}
 async function importLocalRosterToCloud(){
