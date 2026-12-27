@@ -33,7 +33,10 @@ jobs:
         if: steps.config.outputs.enabled == 'true'
         with:
           node-version: 22
-      - name: Process pending player metadata
+      - name: Install free image processing library
+        if: steps.config.outputs.enabled == 'true'
+        run: npm install --no-save sharp
+      - name: Process pending player metadata and generate portraits
         if: steps.config.outputs.enabled == 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
