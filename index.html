@@ -139,10 +139,15 @@ async function loadCloudLeagues(){
 }
 async function createCloudLeague(){
   const name=(document.getElementById('newLeagueName')?.value||'').trim(),team=(document.getElementById('newTeamName')?.value||'').trim();
+  if(!sbUser||!sb){cloudMessage='Accedi prima di creare una lega.';render();return}
   if(!name||!team){alert('Inserisci nome lega e nome squadra.');return}
   const {data,error}=await sb.rpc('create_league',{p_name:name,p_team_name:team});
-  cloudMessage=error?error.message:'Lega creata! Codice invito: '+(data?.invite_code||'pronto');
-  await loadCloudLeagues();render();
+  if(error){cloudMessage='Creazione non riuscita: '+error.message;render();return}
+  const inviteCode=data?.invite_code||'non restituito';
+  cloudMessage='Lega creata correttamente. Codice invito: '+inviteCode;
+  await loadCloudLeagues();
+  if(!cloudLeagues.length) cloudMessage='Lega creata correttamente. Codice invito: '+inviteCode+'. Aggiorna i permessi di lettura per visualizzarla.';
+  render();
 }
 async function joinCloudLeague(){
   const code=(document.getElementById('joinCode')?.value||'').trim().toUpperCase(),team=(document.getElementById('joinTeamName')?.value||'').trim();
