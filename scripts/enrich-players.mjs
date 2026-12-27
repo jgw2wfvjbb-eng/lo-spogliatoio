@@ -157,9 +157,8 @@ async function enrich(item) {
     portrait_status:portraitStatus,
     portrait_url:portraitUrl,
     portrait_style_version:"cartoon-bust-black-green-v2",
-    enrichment_error:portraitError,
     last_enriched_at:new Date().toISOString(),
-    enrichment_error:null,
+    enrichment_error:portraitError,
     updated_at:new Date().toISOString()
   };
   await db("player_profiles?on_conflict=player_id", {
