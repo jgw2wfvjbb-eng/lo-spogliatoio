@@ -107,5 +107,5 @@ revoke all on function public.enqueue_player_enrichment() from public, anon, aut
 grant usage on schema public to service_role;
 grant select, update on public.roster_entries to service_role;
 grant select on public.players to service_role;
-grant insert, update on public.player_profiles to service_role;
+grant select, insert, update on public.player_profiles to service_role;
 grant select, insert, update on public.player_enrichment_queue to service_role;
