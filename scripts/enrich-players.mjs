@@ -97,24 +97,38 @@ async function uploadCartoonPortrait(playerId,png) {
   return base+"/storage/v1/object/public/player-portraits/"+path;
 }
 
+const CANONICAL_PLAYER_NAMES = {
+  "Martinez J":"Josep Martínez","Di Gennaro R":"Raffaele Di Gennaro","Provedel":"Ivan Provedel",
+  "Dimarco":"Federico Dimarco","Stones":"John Stones","Scalvini":"Giorgio Scalvini",
+  "Kempf":"Marc-Oliver Kempf","Dodo D":"Dodô","Gallo":"Antonino Gallo","Monterisi":"Ilario Monterisi",
+  "Comuzzo":"Pietro Comuzzo","Orsolini":"Riccardo Orsolini","Barella":"Nicolò Barella",
+  "De Bruyne":"Kevin De Bruyne","Frattesi":"Davide Frattesi","Mandragora":"Rolando Mandragora",
+  "Bernabé":"Adrián Bernabé","Maldini D":"Daniel Maldini","Modric":"Luka Modrić","Kean":"Moise Kean",
+  "Simeone":"Giovanni Simeone","Beto":"Norberto Bercique Gomes Betuncal","Esposito S":"Sebastiano Esposito",
+  "Cutrone":"Patrick Cutrone","Cancellieri":"Matteo Cancellieri"
+};
 async function enrich(item) {
   const name = item.player_name?.trim();
+  const canonicalName = CANONICAL_PLAYER_NAMES[name] || name;
   if (!name) return { status:"needs_review", error:"Nome giocatore mancante" };
 
   let playerId = item.player_id;
   if (!playerId) {
-    const params = new URLSearchParams({ select:"id,name,club", name:`eq.${name}`, limit:"10" });
+    const params = new URLSearchParams({ select:"id,name,club,role", name:`eq.${canonicalName}`, limit:"10" });
     const matches = await db(`players?${params}`);
-    const exact = matches.filter(p => norm(p.name) === norm(name) &&
-      (!item.player_club || !p.club || norm(p.club) === norm(item.player_club)));
-    if (exact.length !== 1) return { status:"needs_review", error: exact.length ? "Abbinamento catalogo ambiguo" : "Giocatore non presente nel catalogo: serve verifica" };
+    let exact = matches.filter(p => norm(p.name) === norm(canonicalName));
+    if (exact.length > 1) return { status:"needs_review", error:"Abbinamento catalogo ambiguo per "+canonicalName };
+    if (!exact.length) {
+      const created = await db("players", {method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({name:canonicalName,club:item.player_club||null,role:item.player_role||null})});
+      if (!created.length || !created[0].id) throw new Error("Creazione catalogo non riuscita per "+canonicalName);
+      exact = [created[0]];
+      console.log("Catalogo: aggiunto "+canonicalName);
+    }
     playerId = exact[0].id;
-    await db(`roster_entries?id=eq.${encodeURIComponent(item.roster_entry_id)}`, {
-      method:"PATCH", body:JSON.stringify({ player_id:playerId })
-    });
+    await db(`roster_entries?id=eq.${encodeURIComponent(item.roster_entry_id)}`, {method:"PATCH",body:JSON.stringify({player_id:playerId})});
   }
 
-  const match = await wikidataSearch(name);
+  const match = await wikidataSearch(canonicalName);
   if (!match) return { status:"needs_review", error:"Nessuna corrispondenza Wikidata esatta e univoca" };
   const entity = await entityData(match.id);
   if (!entity) return { status:"needs_review", error:"Scheda Wikidata non disponibile" };
@@ -206,7 +220,7 @@ for (const row of retryable) {
   }
 }
 
-const pending = await db("player_enrichment_queue?select=id,roster_entry_id,player_id,player_name,player_club,player_role,attempts&status=eq.pending&order=created_at.asc&limit=20");
+const pending = await db("player_enrichment_queue?select=id,roster_entry_id,player_id,player_name,player_club,player_role,attempts&status=eq.pending&order=created_at.asc&limit=100");
 console.log(`Queue: ${pending.length} elementi da elaborare`);
 let done=0, review=0, failed=0;
 for (const item of pending) {
