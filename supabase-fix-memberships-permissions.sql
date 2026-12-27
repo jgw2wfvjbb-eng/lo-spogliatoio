@@ -1,9 +1,12 @@
--- LO SPOGLIATOIO · Fix permessi lettura memberships
+-- LO SPOGLIATOIO · riparazione permessi lettura leghe
 -- Eseguire una sola volta nel SQL Editor del progetto Supabase.
--- Non modifica né cancella dati: concede SELECT agli utenti autenticati,
--- mentre la policy RLS già prevista limita la lettura alle proprie leghe.
+-- Non modifica né cancella dati. Le policy RLS continuano a limitare
+-- le righe visibili agli utenti autenticati.
+
+begin;
 
 grant select on table public.memberships to authenticated;
+grant select on table public.leagues to authenticated;
 
 drop policy if exists "members read same league" on public.memberships;
 create policy "members read same league"
@@ -14,3 +17,9 @@ using (
   public.is_league_member(league_id)
   or user_id = auth.uid()
 );
+
+select
+  has_table_privilege('authenticated', 'public.memberships', 'SELECT') as memberships_select,
+  has_table_privilege('authenticated', 'public.leagues', 'SELECT') as leagues_select;
+
+commit;
