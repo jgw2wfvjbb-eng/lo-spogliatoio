@@ -1,6 +1,12 @@
 name: Player metadata enrichment
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/enrich-players.mjs"
+      - ".github/workflows/player-metadata-enrichment.yml"
   schedule:
     - cron: "17 5 * * 1"
 permissions:
