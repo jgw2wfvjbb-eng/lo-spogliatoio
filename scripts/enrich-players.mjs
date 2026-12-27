@@ -1,6 +1,8 @@
 // Lo Spogliatoio · free player metadata enrichment worker
 // Uses Wikidata + Wikimedia Commons only. It never guesses an identity:
 // catalog links and Wikidata matches must be exact; ambiguous cases go to review.
+import sharp from "sharp";
+
 const base = process.env.SUPABASE_URL?.replace(/\/$/, "");
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!base || !key) throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY secret");
@@ -61,6 +63,40 @@ async function commonsPhoto(fileName) {
     sourceUrl: info.descriptionurl || null
   };
 }
+
+async function ensurePortraitBucket() {
+  const res = await fetch(base + "/storage/v1/bucket", {method:"POST",headers,body:JSON.stringify({id:"player-portraits",name:"player-portraits",public:true,file_size_limit:5000000,allowed_mime_types:["image/png"]})});
+  if (res.ok || res.status === 409) return;
+  throw new Error("Storage bucket HTTP " + res.status + ": " + (await res.text()).slice(0,300));
+}
+async function generateCartoonPortrait(photoUrl) {
+  const response = await fetch(photoUrl,{headers:{"User-Agent":"LoSpogliatoio/1.0"}});
+  if (!response.ok) throw new Error("Foto HTTP " + response.status);
+  const type=(response.headers.get("content-type")||"").split(";")[0];
+  if (!type.startsWith("image/")) throw new Error("La fonte non è un'immagine");
+  const input=Buffer.from(await response.arrayBuffer());
+  if (!input.length || input.length>12000000) throw new Error("Foto non valida o troppo grande");
+  const cropped=await sharp(input,{failOn:"none"}).rotate().resize(512,640,{fit:"cover",position:"attention"}).jpeg({quality:88}).toBuffer();
+  const data="data:image/jpeg;base64,"+cropped.toString("base64");
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="640" viewBox="0 0 512 640">'+
+    '<defs><filter id="comic" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation=".65" result="soft"/>'+
+    '<feComponentTransfer in="soft" result="poster"><feFuncR type="discrete" tableValues=".03 .19 .39 .63 .84 1"/>'+
+    '<feFuncG type="discrete" tableValues=".02 .16 .34 .57 .79 1"/><feFuncB type="discrete" tableValues=".04 .20 .38 .62 .85 1"/></feComponentTransfer>'+
+    '<feConvolveMatrix in="poster" order="3" kernelMatrix="-1 -1 -1 -1 9 -1 -1 -1 -1" result="ink"/><feBlend in="poster" in2="ink" mode="multiply"/></filter></defs>'+
+    '<rect width="512" height="640" fill="#183323"/><image xlink:href="'+data+'" width="512" height="640" preserveAspectRatio="xMidYMid slice" filter="url(#comic)"/>'+
+    '<path d="M0 640V535Q54 470 160 454L207 475Q256 518 305 475L352 454Q458 470 512 535V640Z" fill="#101712" stroke="#00a94f" stroke-width="9"/>'+
+    '<path d="M204 476Q256 535 308 476L286 449H226Z" fill="#070b08" stroke="#58d68d" stroke-width="7"/>'+
+    '<path d="M24 24H488V616H24Z" fill="none" stroke="#d6b85d" stroke-width="5" opacity=".72"/></svg>';
+  return await sharp(Buffer.from(svg)).png().toBuffer();
+}
+async function uploadCartoonPortrait(playerId,png) {
+  await ensurePortraitBucket();
+  const path=playerId+".png";
+  const res=await fetch(base+"/storage/v1/object/player-portraits/"+path,{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"image/png","x-upsert":"true"},body:png});
+  if (!res.ok) throw new Error("Upload figurina HTTP "+res.status+": "+(await res.text()).slice(0,300));
+  return base+"/storage/v1/object/public/player-portraits/"+path;
+}
+
 async function enrich(item) {
   const name = item.player_name?.trim();
   if (!name) return { status:"needs_review", error:"Nome giocatore mancante" };
@@ -94,6 +130,19 @@ async function enrich(item) {
   }
   const photo = await commonsPhoto(photoClaim);
   const biography = entity.descriptions?.it?.value || entity.descriptions?.en?.value || null;
+  let portraitUrl = null;
+  let portraitStatus = photo ? "needs_review" : "unavailable";
+  let portraitError = null;
+  if (photo) {
+    try {
+      const png = await generateCartoonPortrait(photo.url);
+      portraitUrl = await uploadCartoonPortrait(playerId, png);
+      portraitStatus = "ready";
+    } catch (error) {
+      portraitError = String(error).slice(0, 500);
+      console.error(name + ": generazione figurina non riuscita: " + portraitError);
+    }
+  }
   const profile = {
     player_id:playerId,
     date_of_birth:birth?.time ? birth.time.slice(1,11) : null,
@@ -105,8 +154,10 @@ async function enrich(item) {
     reference_photo_url:photo?.url || null,
     reference_photo_license:photo?.license || null,
     reference_photo_attribution:photo?.attribution || null,
-    portrait_status:photo ? "needs_review" : "unavailable",
-    portrait_url:null,
+    portrait_status:portraitStatus,
+    portrait_url:portraitUrl,
+    portrait_style_version:"cartoon-bust-black-green-v2",
+    enrichment_error:portraitError,
     last_enriched_at:new Date().toISOString(),
     enrichment_error:null,
     updated_at:new Date().toISOString()
@@ -115,7 +166,7 @@ async function enrich(item) {
     method:"POST", headers:{ Prefer:"resolution=merge-duplicates,return=representation" },
     body:JSON.stringify(profile)
   });
-  return { status:photo ? "needs_review" : "completed", error:photo ? null : "Metadati recuperati; nessuna foto Commons con licenza disponibile" };
+  return portraitStatus === "ready" ? { status:"completed", error:null } : { status:"needs_review", error:portraitError || "Nessuna foto libera disponibile per questo calciatore" };
 }
 
 // Backfill paginato: non fermarsi alle prime 1.000 voci di rosa.
