@@ -209,13 +209,13 @@ const statusCounts = queueStats.reduce((acc, row) => {
 console.log(`Diagnostica coda: ${JSON.stringify(statusCounts)}`);
 
 // Requeue only portraits still missing; successful cards are left untouched.
-const retryable = await db("player_enrichment_queue?select=id,player_id&status=eq.needs_review&limit=1000");
+const retryable = await db("player_enrichment_queue?select=id,player_id&status=in.(needs_review,error)&limit=1000");
 const profileRows = await db("player_profiles?select=player_id,portrait_url&limit=5000");
 const portraitsReady = new Set(profileRows.filter(x => x.portrait_url).map(x => x.player_id));
 for (const row of retryable) {
   if (!row.player_id || !portraitsReady.has(row.player_id)) {
     await db("player_enrichment_queue?id=eq." + row.id, {
-      method:"PATCH", body:JSON.stringify({status:"pending",updated_at:new Date().toISOString()})
+      method:"PATCH", body:JSON.stringify({status:"pending",last_error:null,updated_at:new Date().toISOString()})
     });
   }
 }
