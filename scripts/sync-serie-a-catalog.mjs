@@ -26,8 +26,9 @@ async function db(path,options={}){
 }
 function parseSquad(html,club){
  const $=cheerio.load(html),players=[];
- $("h3").each((_,heading)=>{
-  const roleText=$(heading).text().trim().toLowerCase(),role=roleMap[roleText];
+ $("h2,h3,h4").each((_,heading)=>{
+  const headingText=$(heading).text().trim().toLowerCase().replace(/\s+\d+\s*$/,"").trim();
+  const role=roleMap[headingText];
   if(!role)return;
   const table=$(heading).nextAll("table").first();
   if(!table.length)return;
@@ -39,14 +40,6 @@ function parseSquad(html,club){
    players.push({name,club,role});
   });
  });
- // Fallback for semantic heading layouts: find each role title and the next table.
- if(!players.length){
-  $("h2,h3,h4").each((_,heading)=>{
-   const role=roleMap[$(heading).text().trim().toLowerCase()];if(!role)return;
-   const table=$(heading).nextAll("table").first();if(!table.length)return;
-   table.find("tr").each((__,tr)=>{const cells=$(tr).find("td");if(cells.length<2)return;const name=$(cells.eq(1)).text().replace(/\s+(Capitano|in prestito)\s*/gi," ").replace(/\s+/g," ").trim();if(name&&!/giocatore|player/i.test(name))players.push({name,club,role})});
-  });
- }
  return players;
 }
 const all=[];
