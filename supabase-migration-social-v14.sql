@@ -54,3 +54,29 @@ drop policy if exists "social events insert league members" on public.league_soc
 create policy "social events insert league members" on public.league_social_events
   for insert to authenticated with check (actor_id=auth.uid() and public.is_league_member(league_id));
 grant select,insert on public.league_social_events to authenticated;
+
+-- Notifiche: avvisa il presidente quando riceve una domanda e il giornalista quando arriva la risposta.
+create or replace function public.notify_interview_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.notifications(league_id,recipient_id,actor_id,event_type,entity_id,message)
+    values (new.league_id,new.to_user_id,new.from_user_id,'interview',new.id,'Hai ricevuto una domanda da un giornalista della lega');
+    return new;
+  elsif tg_op = 'UPDATE' and old.status='pending' and new.status in ('answered','declined') then
+    insert into public.notifications(league_id,recipient_id,actor_id,event_type,entity_id,message)
+    values (new.league_id,new.from_user_id,new.to_user_id,'interview',new.id,
+      case when new.status='answered' then 'Il presidente ha risposto alla tua intervista' else 'Il presidente ha declinato la tua intervista' end);
+    return new;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists interview_request_notify on public.interview_requests;
+create trigger interview_request_notify after insert or update on public.interview_requests
+for each row execute function public.notify_interview_activity();
+revoke all on function public.notify_interview_activity() from public,anon,authenticated;
