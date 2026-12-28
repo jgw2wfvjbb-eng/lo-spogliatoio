@@ -1,5 +1,5 @@
 name: Player metadata enrichment
-# Re-run after the Joga Benito roster import
+# Re-run after the Joga Benito roster import and portrait rate-limit fix
 on:
   workflow_dispatch:
   push:
