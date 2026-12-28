@@ -183,7 +183,7 @@ async function enrich(item) {
       console.log("Catalogo: aggiunto "+canonicalName);
     }
     playerId = exact[0].id;
-    await db(`roster_entries?id=eq.${encodeURIComponent(item.roster_entry_id)}`, {method:"PATCH",body:JSON.stringify({player_id:playerId})});
+    if (item.roster_entry_id) await db(`roster_entries?id=eq.${encodeURIComponent(item.roster_entry_id)}`, {method:"PATCH",body:JSON.stringify({player_id:playerId})});
   }
 
   const match = await wikidataSearch(canonicalName);
@@ -304,3 +304,25 @@ for (const item of pending) {
   await sleep(8000);
 }
 console.log(`Fine: ${done} completati, ${review} da verificare, ${failed} errori.`);
+
+// Catalogo globale: genera figurine anche per giocatori non acquistati in alcuna lega.
+const globalPending = await db("player_portrait_queue?select=id,player_id,player_name,player_club,player_role,attempts&status=eq.pending&order=created_at.asc&limit=100");
+console.log("Catalogo globale: " + globalPending.length + " figurine in coda");
+let globalDone=0, globalReview=0, globalFailed=0;
+for (const item of globalPending) {
+  try {
+    await db("player_portrait_queue?id=eq."+item.id,{method:"PATCH",body:JSON.stringify({status:"processing",attempts:(item.attempts||0)+1,last_error:null,updated_at:new Date().toISOString()})});
+    const result=await enrich(item);
+    await db("player_portrait_queue?id=eq."+item.id,{method:"PATCH",body:JSON.stringify({status:result.status,last_error:result.error,updated_at:new Date().toISOString()})});
+    if(result.status==="completed")globalDone++;else globalReview++;
+    console.log("Catalogo "+item.player_name+": "+result.status+(result.error?" — "+result.error:""));
+  } catch(error) {
+    globalFailed++;
+    const message=String(error).slice(0,700);
+    await db("player_portrait_queue?id=eq."+item.id,{method:"PATCH",body:JSON.stringify({status:"error",last_error:message,updated_at:new Date().toISOString()})});
+    console.error("Catalogo "+item.player_name+": ERROR "+message);
+  }
+  await sleep(8000);
+}
+console.log("Catalogo globale: "+globalDone+" completati, "+globalReview+" da verificare, "+globalFailed+" errori.");
+
