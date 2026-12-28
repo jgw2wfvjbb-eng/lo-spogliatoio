@@ -91,7 +91,7 @@ async function fetchWithRetry(url, options={}, attempts=5) {
   throw new Error("Fonte esterna ancora limitata dopo "+attempts+" tentativi");
 }
 async function generateCartoonPortrait(photoUrl) {
-  const response = await fetch(photoUrl,{headers:{"User-Agent":"LoSpogliatoio/1.0"}});
+  const response = await fetchWithRetry(photoUrl,{headers:{"User-Agent":"LoSpogliatoio/1.0"}},6);
   if (!response.ok) throw new Error("Foto HTTP " + response.status);
   const type=(response.headers.get("content-type")||"").split(";")[0];
   if (!type.startsWith("image/")) throw new Error("La fonte non è un'immagine");
@@ -257,6 +257,6 @@ for (const item of pending) {
     await db(`player_enrichment_queue?id=eq.${item.id}`, { method:"PATCH", body:JSON.stringify({status:"error",last_error:message,updated_at:new Date().toISOString()}) });
     console.error(`${item.player_name}: ERROR ${message}`);
   }
-  await sleep(350);
+  await sleep(2500);
 }
 console.log(`Fine: ${done} completati, ${review} da verificare, ${failed} errori.`);
