@@ -1,5 +1,10 @@
 name: Serie A global catalog sync
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/sync-serie-a-catalog.mjs'
+      - '.github/workflows/serie-a-catalog-sync.yml'
   workflow_dispatch:
   schedule:
     - cron: "31 7 * * 2"
