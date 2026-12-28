@@ -106,14 +106,19 @@ async function generateCartoonPortrait(photoUrl) {
   const cropped=await sharp(input,{failOn:"none"}).rotate().resize(512,640,{fit:"cover",position:"attention"}).jpeg({quality:88}).toBuffer();
   const data="data:image/jpeg;base64,"+cropped.toString("base64");
   const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="640" viewBox="0 0 512 640">'+
-    '<defs><filter id="comic" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation=".65" result="soft"/>'+
-    '<feComponentTransfer in="soft" result="poster"><feFuncR type="discrete" tableValues=".03 .19 .39 .63 .84 1"/>'+
-    '<feFuncG type="discrete" tableValues=".02 .16 .34 .57 .79 1"/><feFuncB type="discrete" tableValues=".04 .20 .38 .62 .85 1"/></feComponentTransfer>'+
-    '<feConvolveMatrix in="poster" order="3" kernelMatrix="-1 -1 -1 -1 9 -1 -1 -1 -1" result="ink"/><feBlend in="poster" in2="ink" mode="multiply"/></filter></defs>'+
-    '<rect width="512" height="640" fill="#183323"/><image xlink:href="'+data+'" width="512" height="640" preserveAspectRatio="xMidYMid slice" filter="url(#comic)"/>'+
-    '<path d="M0 640V535Q54 470 160 454L207 475Q256 518 305 475L352 454Q458 470 512 535V640Z" fill="#101712" stroke="#00a94f" stroke-width="9"/>'+
-    '<path d="M204 476Q256 535 308 476L286 449H226Z" fill="#070b08" stroke="#58d68d" stroke-width="7"/>'+
-    '<path d="M24 24H488V616H24Z" fill="none" stroke="#d6b85d" stroke-width="5" opacity=".72"/></svg>';
+    '<defs><filter id="comic" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation=".45" result="soft"/>'+
+    '<feComponentTransfer in="soft" result="poster"><feFuncR type="discrete" tableValues=".015 .09 .22 .39 .58 .76 .93 1"/>'+
+    '<feFuncG type="discrete" tableValues=".012 .075 .19 .35 .55 .73 .91 1"/><feFuncB type="discrete" tableValues=".025 .10 .24 .40 .59 .77 .94 1"/></feComponentTransfer>'+
+    '<feConvolveMatrix in="poster" order="3" kernelMatrix="-1 -1 -1 -1 10 -1 -1 -1 -1" divisor="2" bias=".08" result="ink"/>'+
+    '<feBlend in="poster" in2="ink" mode="multiply"/></filter>'+
+    '<linearGradient id="shade" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".10"/><stop offset="1" stop-color="#001508" stop-opacity=".38"/></linearGradient></defs>'+
+    '<rect width="512" height="640" fill="#102b1b"/>'+
+    '<image xlink:href="'+data+'" width="512" height="640" preserveAspectRatio="xMidYMid slice" filter="url(#comic)"/>'+
+    '<rect width="512" height="640" fill="url(#shade)"/>'+
+    '<path d="M0 640V548Q50 481 145 461L205 480Q256 525 307 480L367 461Q462 481 512 548V640Z" fill="#090e0b" stroke="#00df68" stroke-width="10"/>'+
+    '<path d="M195 477Q256 544 317 477L292 451H220Z" fill="#050806" stroke="#36f18a" stroke-width="8"/>'+
+    '<path d="M0 552L80 501M512 552L432 501" stroke="#00df68" stroke-width="5" opacity=".8"/>'+
+    '<path d="M18 18H494V622H18Z" fill="none" stroke="#d7f6df" stroke-width="3" opacity=".55"/></svg>';
   return await sharp(Buffer.from(svg)).png().toBuffer();
 }
 async function uploadCartoonPortrait(playerId,png) {
@@ -197,7 +202,7 @@ async function enrich(item) {
     reference_photo_attribution:photo?.attribution || null,
     portrait_status:portraitStatus,
     portrait_url:portraitUrl,
-    portrait_style_version:"cartoon-bust-black-green-v2",
+    portrait_style_version:"comic-realistic-bust-black-green-v3",
     last_enriched_at:new Date().toISOString(),
     enrichment_error:portraitError,
     updated_at:new Date().toISOString()
@@ -239,8 +244,14 @@ console.log(`Diagnostica coda: ${JSON.stringify(statusCounts)}`);
 const staleProcessing = await db("player_enrichment_queue?select=id&status=eq.processing&limit=1000");
 for (const row of staleProcessing) await db("player_enrichment_queue?id=eq."+row.id,{method:"PATCH",body:JSON.stringify({status:"pending",last_error:"Retry automatico dopo worker interrotto",updated_at:new Date().toISOString()})});
 const retryable = await db("player_enrichment_queue?select=id,player_id&status=in.(needs_review,error)&limit=1000");
-const profileRows = await db("player_profiles?select=player_id,portrait_url&limit=5000");
-const portraitsReady = new Set(profileRows.filter(x => x.portrait_url).map(x => x.player_id));
+const profileRows = await db("player_profiles?select=player_id,portrait_url,portrait_style_version&limit=5000");
+const portraitsReady = new Set(profileRows.filter(x => x.portrait_url && x.portrait_style_version === "comic-realistic-bust-black-green-v3").map(x => x.player_id));
+const allQueueRows = await db("player_enrichment_queue?select=id,player_id,status&limit=5000");
+for (const row of allQueueRows) {
+  if (row.player_id && !portraitsReady.has(row.player_id) && row.status !== "processing") {
+    await db("player_enrichment_queue?id=eq."+row.id,{method:"PATCH",body:JSON.stringify({status:"pending",last_error:null,updated_at:new Date().toISOString()})});
+  }
+}
 for (const row of retryable) {
   if (!row.player_id || !portraitsReady.has(row.player_id)) {
     await db("player_enrichment_queue?id=eq." + row.id, {
