@@ -70,6 +70,31 @@ async function commonsPhoto(fileName) {
   };
 }
 
+async function commonsSearchPhoto(playerName, clubName="") {
+  const queries=[playerName,clubName?playerName+" "+clubName:null].filter(Boolean);
+  for(const query of queries){
+    const url=new URL("https://commons.wikimedia.org/w/api.php");
+    url.search=new URLSearchParams({action:"query",format:"json",list:"search",srnamespace:"6",srlimit:"12",srsearch:query+" footballer"});
+    const res=await fetchWithRetry(url,{headers:{"User-Agent":"LoSpogliatoio/1.0"}},6);
+    if(!res.ok) throw new Error("Commons search HTTP "+res.status);
+    const hits=(await res.json()).query?.search||[];
+    const wanted=norm(playerName).split(" ").filter(x=>x.length>2);
+    const ranked=hits.map(hit=>({title:hit.title,score:wanted.filter(word=>norm(hit.title).includes(word)).length})).filter(x=>x.score>=Math.min(2,wanted.length)).sort((a,b)=>b.score-a.score);
+    for(const hit of ranked.slice(0,5)){
+      const iu=new URL("https://commons.wikimedia.org/w/api.php");
+      iu.search=new URLSearchParams({action:"query",format:"json",prop:"imageinfo",iiprop:"url|extmetadata|size",iiurlwidth:"900",titles:hit.title});
+      const ir=await fetchWithRetry(iu,{headers:{"User-Agent":"LoSpogliatoio/1.0"}},6);
+      if(!ir.ok) continue;
+      const page=Object.values((await ir.json()).query?.pages||{})[0],info=page?.imageinfo?.[0];
+      if(!info||!/^image\/(jpeg|png|webp)$/i.test(info.mime||"")) continue;
+      const meta=info.extmetadata||{},clean=v=>String(v?.value||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
+      const license=clean(meta.LicenseShortName)||clean(meta.License)||"";
+      if(!/(CC0|CC BY|CC-BY|Public domain|PD-|CC BY-SA)/i.test(license)||/(NC|Non.?Commercial|ND|No.?Derivatives)/i.test(license)) continue;
+      return {url:info.thumburl||info.url,license,attribution:clean(meta.Attribution)||clean(meta.Artist)||null,sourceUrl:info.descriptionurl||null};
+    }
+  }
+  return null;
+}
 async function ensurePortraitBucket() {
   const res = await fetch(base + "/storage/v1/bucket", {method:"POST",headers,body:JSON.stringify({id:"player-portraits",name:"player-portraits",public:true,file_size_limit:5000000,allowed_mime_types:["image/png","image/jpeg"]})});
   if (res.ok) return;
@@ -137,7 +162,8 @@ const CANONICAL_PLAYER_NAMES = {
   "De Bruyne":"Kevin De Bruyne","Frattesi":"Davide Frattesi","Mandragora":"Rolando Mandragora",
   "Bernabé":"Adrián Bernabé","Maldini D":"Daniel Maldini","Modric":"Luka Modrić","Kean":"Moise Kean",
   "Simeone":"Giovanni Simeone","Beto":"Norberto Bercique Gomes Betuncal","Esposito S":"Sebastiano Esposito",
-  "Cutrone":"Patrick Cutrone","Cancellieri":"Matteo Cancellieri"
+  "Cutrone":"Patrick Cutrone","Cancellieri":"Matteo Cancellieri",
+  "Simeone":"Giovanni Pablo Simeone", "Dodo D":"Domilson Cordeiro dos Santos"
 };
 async function enrich(item) {
   const name = item.player_name?.trim();
@@ -161,21 +187,20 @@ async function enrich(item) {
   }
 
   const match = await wikidataSearch(canonicalName);
-  if (!match) return { status:"needs_review", error:"Nessuna corrispondenza Wikidata esatta e univoca" };
-  const entity = await entityData(match.id);
-  if (!entity) return { status:"needs_review", error:"Scheda Wikidata non disponibile" };
-
-  const birth = claimValue(entity,"P569");
-  const country = claimValue(entity,"P27");
-  const height = claimValue(entity,"P2048");
-  const photoClaim = claimValue(entity,"P18");
+  const entity = match ? await entityData(match.id) : null;
+  const birth = entity ? claimValue(entity,"P569") : null;
+  const country = entity ? claimValue(entity,"P27") : null;
+  const height = entity ? claimValue(entity,"P2048") : null;
+  const photoClaim = entity ? claimValue(entity,"P18") : null;
   let nationality = null;
   if (country?.id) {
     const countryEntity = await entityData(country.id);
     nationality = countryEntity?.labels?.it?.value || countryEntity?.labels?.en?.value || null;
   }
-  const photo = await commonsPhoto(photoClaim);
-  const biography = entity.descriptions?.it?.value || entity.descriptions?.en?.value || null;
+  let photo = await commonsPhoto(photoClaim);
+  if (!photo) photo = await commonsSearchPhoto(canonicalName,item.player_club||"");
+  if (!photo) return {status:"needs_review",error:"Nessuna fotografia con licenza libera verificabile trovata"};
+  const biography = entity?.descriptions?.it?.value || entity?.descriptions?.en?.value || null;
   let portraitUrl = null;
   let portraitStatus = photo ? "needs_review" : "unavailable";
   let portraitError = null;
@@ -195,8 +220,8 @@ async function enrich(item) {
     nationality,
     height_cm:heightInCentimetres(height),
     biography,
-    data_source:"Wikidata",
-    data_source_url:`https://www.wikidata.org/wiki/${match.id}`,
+    data_source:match ? "Wikidata + Wikimedia Commons" : "Wikimedia Commons search",
+    data_source_url:match ? `https://www.wikidata.org/wiki/${match.id}` : photo.sourceUrl,
     reference_photo_url:photo?.url || null,
     reference_photo_license:photo?.license || null,
     reference_photo_attribution:photo?.attribution || null,
