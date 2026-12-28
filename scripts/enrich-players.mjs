@@ -23,13 +23,19 @@ async function db(path, options = {}) {
   return body ? JSON.parse(body) : [];
 }
 async function wikidataSearch(name) {
-  const url = new URL("https://www.wikidata.org/w/api.php");
-  url.search = new URLSearchParams({ action:"wbsearchentities", search:name, language:"en", uselang:"en", type:"item", limit:"8", format:"json" });
-  const res = await fetchWithRetry(url, { headers: { "User-Agent":"LoSpogliatoio/1.0 (free community fantasy football app)" } });
-  if (!res.ok) throw new Error(`Wikidata search HTTP ${res.status}`);
-  const data = await res.json();
-  const exact = (data.search || []).filter(x => norm(x.label) === norm(name));
-  return exact.length === 1 ? exact[0] : null;
+  // Wikidata labels can differ by language; accept only an exact full-name label
+  // in English or Italian, never a loose surname/substring match.
+  for (const language of ["en", "it"]) {
+    const url = new URL("https://www.wikidata.org/w/api.php");
+    url.search = new URLSearchParams({ action:"wbsearchentities", search:name, language, uselang:language, type:"item", limit:"10", format:"json" });
+    const res = await fetchWithRetry(url, { headers: { "User-Agent":"LoSpogliatoio/1.0 (free community fantasy football app)" } });
+    if (!res.ok) throw new Error(`Wikidata search HTTP ${res.status}`);
+    const data = await res.json();
+    const exact = (data.search || []).filter(x => norm(x.label) === norm(name));
+    if (exact.length === 1) return exact[0];
+    if (exact.length > 1) return null;
+  }
+  return null;
 }
 async function entityData(id) {
   const res = await fetchWithRetry(`https://www.wikidata.org/wiki/Special:EntityData/${encodeURIComponent(id)}.json`, { headers: { "User-Agent":"LoSpogliatoio/1.0 (free community fantasy football app)" } });
