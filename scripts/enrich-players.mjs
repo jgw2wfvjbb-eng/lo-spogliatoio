@@ -25,14 +25,14 @@ async function db(path, options = {}) {
 async function wikidataSearch(name) {
   const url = new URL("https://www.wikidata.org/w/api.php");
   url.search = new URLSearchParams({ action:"wbsearchentities", search:name, language:"en", uselang:"en", type:"item", limit:"8", format:"json" });
-  const res = await fetch(url, { headers: { "User-Agent":"LoSpogliatoio/1.0 (free community fantasy football app)" } });
+  const res = await fetchWithRetry(url, { headers: { "User-Agent":"LoSpogliatoio/1.0 (free community fantasy football app)" } });
   if (!res.ok) throw new Error(`Wikidata search HTTP ${res.status}`);
   const data = await res.json();
   const exact = (data.search || []).filter(x => norm(x.label) === norm(name));
   return exact.length === 1 ? exact[0] : null;
 }
 async function entityData(id) {
-  const res = await fetch(`https://www.wikidata.org/wiki/Special:EntityData/${encodeURIComponent(id)}.json`, { headers: { "User-Agent":"LoSpogliatoio/1.0 (free community fantasy football app)" } });
+  const res = await fetchWithRetry(`https://www.wikidata.org/wiki/Special:EntityData/${encodeURIComponent(id)}.json`, { headers: { "User-Agent":"LoSpogliatoio/1.0 (free community fantasy football app)" } });
   if (!res.ok) throw new Error(`Wikidata entity HTTP ${res.status}`);
   const data = await res.json();
   return data.entities?.[id] || null;
@@ -65,9 +65,30 @@ async function commonsPhoto(fileName) {
 }
 
 async function ensurePortraitBucket() {
-  const res = await fetch(base + "/storage/v1/bucket", {method:"POST",headers,body:JSON.stringify({id:"player-portraits",name:"player-portraits",public:true,file_size_limit:5000000,allowed_mime_types:["image/png"]})});
-  if (res.ok || res.status === 409) return;
-  throw new Error("Storage bucket HTTP " + res.status + ": " + (await res.text()).slice(0,300));
+  const res = await fetch(base + "/storage/v1/bucket", {method:"POST",headers,body:JSON.stringify({id:"player-portraits",name:"player-portraits",public:true,file_size_limit:5000000,allowed_mime_types:["image/png","image/jpeg"]})});
+  if (res.ok) return;
+  const body=await res.text();
+  let detail={};try{detail=JSON.parse(body)}catch{}
+  if (res.status===409 || detail.statusCode==="409" || detail.code==="BucketAlreadyExists") return;
+  throw new Error("Storage bucket HTTP " + res.status + ": " + body.slice(0,300));
+}
+function heightInCentimetres(height) {
+  if (!height?.amount) return null;
+  const value=Math.abs(Number(String(height.amount).replace("+","")));
+  if (!Number.isFinite(value) || value===0) return null;
+  const unit=String(height.unit||"");
+  let cm=unit.endsWith("/Q11573") ? value*100 : unit.endsWith("/Q174728") ? value/10 : value<=2.5 ? value*100 : value<=230 ? value : value<=3000 ? value/10 : null;
+  return cm!==null && cm>=120 && cm<=230 ? Math.round(cm) : null;
+}
+async function fetchWithRetry(url, options={}, attempts=5) {
+  for(let n=0;n<attempts;n++){
+    const res=await fetch(url,options);
+    if(res.status!==429 && res.status!==503) return res;
+    const wait=Math.min(30000,1500*Math.pow(2,n));
+    console.log("Fonte temporaneamente limitata (HTTP "+res.status+"), nuovo tentativo tra "+wait+" ms");
+    await new Promise(resolve=>setTimeout(resolve,wait));
+  }
+  throw new Error("Fonte esterna ancora limitata dopo "+attempts+" tentativi");
 }
 async function generateCartoonPortrait(photoUrl) {
   const response = await fetch(photoUrl,{headers:{"User-Agent":"LoSpogliatoio/1.0"}});
@@ -161,7 +182,7 @@ async function enrich(item) {
     player_id:playerId,
     date_of_birth:birth?.time ? birth.time.slice(1,11) : null,
     nationality,
-    height_cm:height?.amount ? Math.round(Number(height.amount.replace("+",""))*100) : null,
+    height_cm:heightInCentimetres(height),
     biography,
     data_source:"Wikidata",
     data_source_url:`https://www.wikidata.org/wiki/${match.id}`,
