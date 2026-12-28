@@ -48,7 +48,7 @@ async function commonsPhoto(fileName) {
     action:"query", format:"json", prop:"imageinfo", iiprop:"url|extmetadata",
     titles:`File:${fileName}`, iiurlwidth:"640"
   });
-  const res = await fetch(url, { headers: { "User-Agent":"LoSpogliatoio/1.0 (free community fantasy football app)" } });
+  const res = await fetchWithRetry(url, { headers: { "User-Agent":"LoSpogliatoio/1.0 (free community fantasy football app)" } },6);
   if (!res.ok) throw new Error(`Commons API HTTP ${res.status}`);
   const data = await res.json();
   const page = Object.values(data.query?.pages || {})[0];
@@ -230,6 +230,8 @@ const statusCounts = queueStats.reduce((acc, row) => {
 console.log(`Diagnostica coda: ${JSON.stringify(statusCounts)}`);
 
 // Requeue only portraits still missing; successful cards are left untouched.
+const staleProcessing = await db("player_enrichment_queue?select=id&status=eq.processing&limit=1000");
+for (const row of staleProcessing) await db("player_enrichment_queue?id=eq."+row.id,{method:"PATCH",body:JSON.stringify({status:"pending",last_error:"Retry automatico dopo worker interrotto",updated_at:new Date().toISOString()})});
 const retryable = await db("player_enrichment_queue?select=id,player_id&status=in.(needs_review,error)&limit=1000");
 const profileRows = await db("player_profiles?select=player_id,portrait_url&limit=5000");
 const portraitsReady = new Set(profileRows.filter(x => x.portrait_url).map(x => x.player_id));
@@ -257,6 +259,6 @@ for (const item of pending) {
     await db(`player_enrichment_queue?id=eq.${item.id}`, { method:"PATCH", body:JSON.stringify({status:"error",last_error:message,updated_at:new Date().toISOString()}) });
     console.error(`${item.player_name}: ERROR ${message}`);
   }
-  await sleep(2500);
+  await sleep(8000);
 }
 console.log(`Fine: ${done} completati, ${review} da verificare, ${failed} errori.`);
