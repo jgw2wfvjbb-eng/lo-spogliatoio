@@ -137,3 +137,34 @@ drop trigger if exists trade_proposal_notify on public.trade_proposals;
 create trigger trade_proposal_notify after insert or update on public.trade_proposals
 for each row execute function public.notify_trade_proposal();
 revoke all on function public.notify_trade_proposal() from public,anon,authenticated;
+
+-- Impedisce di modificare il contenuto dei messaggi o i dettagli delle offerte dopo l'invio.
+create or replace function public.guard_social_updates()
+returns trigger language plpgsql set search_path=public as $$
+begin
+  if tg_table_name='direct_messages' then
+    if new.id<>old.id or new.league_id<>old.league_id or new.sender_id<>old.sender_id
+       or new.recipient_id<>old.recipient_id or new.sender_team_id<>old.sender_team_id
+       or new.recipient_team_id<>old.recipient_team_id or new.content<>old.content
+       or new.created_at<>old.created_at then
+      raise exception 'I messaggi inviati non possono essere modificati';
+    end if;
+  elsif tg_table_name='trade_proposals' then
+    if new.id<>old.id or new.league_id<>old.league_id or new.from_user_id<>old.from_user_id
+       or new.to_user_id<>old.to_user_id or new.from_team_id<>old.from_team_id
+       or new.to_team_id<>old.to_team_id or new.player_offered<>old.player_offered
+       or new.player_requested<>old.player_requested or new.credits_offered<>old.credits_offered
+       or coalesce(new.message,'')<>coalesce(old.message,'') or new.parent_id is distinct from old.parent_id
+       or new.created_at<>old.created_at then
+      raise exception 'Per modificare una proposta invia una controproposta';
+    end if;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists direct_messages_guard_update on public.direct_messages;
+create trigger direct_messages_guard_update before update on public.direct_messages
+for each row execute function public.guard_social_updates();
+drop trigger if exists trade_proposals_guard_update on public.trade_proposals;
+create trigger trade_proposals_guard_update before update on public.trade_proposals
+for each row execute function public.guard_social_updates();
+revoke all on function public.guard_social_updates() from public,anon,authenticated;
