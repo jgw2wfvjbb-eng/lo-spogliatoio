@@ -19,8 +19,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install HTML parser
-        run: npm install --no-save cheerio
       - name: Sync Serie A 2026/27 squads
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
