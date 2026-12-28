@@ -1,5 +1,5 @@
 name: Player metadata enrichment
-# Re-run after the Joga Benito roster import and portrait rate-limit fix
+# Retry stalled queue items and reduce Wikimedia request pressure
 on:
   workflow_dispatch:
   push:
