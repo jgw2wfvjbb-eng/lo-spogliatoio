@@ -38,3 +38,22 @@ from public.player_profiles pp
 where pp.player_id=q.player_id
   and pp.portrait_url is not null
   and pp.portrait_style_version='comic-realistic-bust-black-green-v3';
+
+-- Ogni nuovo calciatore inserito nel catalogo entra automaticamente nella coda figurine.
+create or replace function public.enqueue_player_portrait()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  insert into public.player_portrait_queue(player_id,player_name,player_club,player_role)
+  values(new.id,new.name,new.club,new.role)
+  on conflict(player_id) do update set
+    player_name=excluded.player_name,
+    player_club=excluded.player_club,
+    player_role=excluded.player_role,
+    updated_at=now()
+  where public.player_portrait_queue.status in ('pending','needs_review','error');
+  return new;
+end; $$;
+drop trigger if exists players_enqueue_portrait on public.players;
+create trigger players_enqueue_portrait after insert or update of name,club,role
+on public.players for each row execute function public.enqueue_player_portrait();
+revoke all on function public.enqueue_player_portrait() from public,anon,authenticated;
