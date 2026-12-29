@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "scripts/enrich-players.mjs"
+      - "scripts/sync-serie-a-catalog.mjs"
       - ".github/workflows/player-metadata-enrichment.yml"
   schedule:
     - cron: "17 5 * * 1"
