@@ -48,6 +48,7 @@ begin
     where league_id=p.league_id and team_id=p.from_team_id
       and lower(trim(player_name))=lower(trim(p.player_offered))
     for update;
+  if not found then raise exception 'Il giocatore offerto non è più nella rosa del mittente.'; end if;
 
   select count(*) into n from public.roster_entries
     where league_id=p.league_id and team_id=p.to_team_id
@@ -57,6 +58,7 @@ begin
     where league_id=p.league_id and team_id=p.to_team_id
       and lower(trim(player_name))=lower(trim(p.player_requested))
     for update;
+  if not found then raise exception 'Il giocatore richiesto non è più nella rosa del destinatario.'; end if;
 
   if exists(select 1 from public.roster_entries
     where league_id=p.league_id and team_id=p.to_team_id
