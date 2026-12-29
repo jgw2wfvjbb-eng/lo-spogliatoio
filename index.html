@@ -110,6 +110,20 @@
 .bench-card{padding:3px!important;background:transparent!important;border:0!important;min-width:0}
 .bench-card .ls-player-card{width:100%;min-height:105px}
 @media(max-width:380px){.pitch-player .ls-player-card{min-height:101px}.ls-card-portrait{width:42px;height:42px}.pitch-empty{min-height:101px}}
+
+.collection-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0 20px}
+.collection-sticker{min-width:0;padding:8px 6px;border:1px solid #334338;border-radius:12px;background:#172019;text-align:center;display:flex;flex-direction:column;align-items:center;gap:5px}
+.collection-sticker img,.collection-placeholder{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:#26362b}
+.collection-placeholder{display:grid;place-items:center;font-size:23px;font-weight:800;color:#a8c7af}
+.collection-sticker b{font-size:11px;line-height:1.2;overflow-wrap:anywhere}
+.collection-sticker small{font-size:9px;letter-spacing:.04em;color:#a9b9ac}
+.collection-sticker.missing{opacity:.55;filter:saturate(.35)}
+.collection-sticker.rarity-common{border-color:#617b67}.collection-sticker.rarity-uncommon{border-color:#aab8c5}.collection-sticker.rarity-rare{border-color:#d6b64e}.collection-sticker.rarity-epic{border-color:#a77bd6}.collection-sticker.rarity-legendary{border-color:#e6a34a;box-shadow:0 0 12px #dca74a44}
+.collection-reveal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.collection-reveal-card{border:1px solid #617b67;border-radius:10px;padding:12px 8px;min-height:75px;display:flex;flex-direction:column;justify-content:center;gap:7px;background:#1a2a20}
+.collection-reveal-card b{font-size:12px}.collection-reveal-card span{font-size:10px;color:#c5d5c8}
+.collection-inventory{display:grid;gap:6px;margin-bottom:20px}.inventory-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;background:#18231b;border-radius:9px}
+@media(min-width:650px){.collection-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style></head><body><div id="routeProgress" aria-hidden="true"></div>
 <header class="top"><div class="brand"><div class="mark">S</div><div><b>LO SPOGLIATOIO</b><small>IL FANTACALCIO SI VIVE REALMENTE</small></div><button class="status" style="background:transparent;cursor:pointer" onclick="go('account')">ACCOUNT ↗</button></div></header>
 <main class="wrap" id="app"><section class="hero"><span class="pill">LO SPOGLIATOIO</span><h1 style="font-size:25px;margin:14px 0 6px">Caricamento della tua lega…</h1><p class="sub">Se questa schermata resta così, ricarica l’app. I dati salvati su questo dispositivo non vengono cancellati.</p><button class="btn" onclick="location.reload()">Ricarica app</button></section></main>
