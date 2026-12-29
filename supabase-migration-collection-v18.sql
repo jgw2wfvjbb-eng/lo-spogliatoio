@@ -67,7 +67,7 @@ end $$;
 create or replace function public.collection_open_pack(p_pack_type text)
 returns jsonb language plpgsql security definer set search_path = public, auth
 as $$
-declare uid uuid := auth.uid(); cost integer; card_count integer; i integer; roll numeric; rarity_name text; chosen_id uuid; result jsonb := '[]'::jsonb; balance integer;
+declare uid uuid := auth.uid(); cost integer; card_count integer; i integer; roll numeric; rarity_name text; chosen_id uuid; sticker_id uuid; result jsonb := '[]'::jsonb; balance integer;
 begin
   if uid is null then raise exception 'Devi accedere per aprire un pacchetto.'; end if;
   if p_pack_type='base' then cost:=30; card_count:=3;
@@ -91,9 +91,8 @@ begin
     end if;
     select id into chosen_id from players order by random() limit 1;
     if chosen_id is null then raise exception 'Il catalogo giocatori è vuoto.'; end if;
-    insert into collection_stickers(user_id,player_id,rarity,source) values(uid,chosen_id,rarity_name,'pack')
-      returning jsonb_build_object('sticker_id',id,'player_id',player_id,'rarity',rarity) into result;
-    result := (result - 'sticker_id') || jsonb_build_array(jsonb_build_object('sticker_id',(select id from collection_stickers where user_id=uid order by acquired_at desc limit 1),'player_id',chosen_id,'rarity',rarity_name));
+    insert into collection_stickers(user_id,player_id,rarity,source) values(uid,chosen_id,rarity_name,'pack') returning id into sticker_id;
+    result := result || jsonb_build_array(jsonb_build_object('sticker_id',sticker_id,'player_id',chosen_id,'rarity',rarity_name));
   end loop;
   return jsonb_build_object('pack_type',p_pack_type,'points_spent',cost,'balance',balance,'stickers',result);
 end $$;
