@@ -124,6 +124,40 @@
 .collection-reveal-card b{font-size:12px}.collection-reveal-card span{font-size:10px;color:#c5d5c8}
 .collection-inventory{display:grid;gap:6px;margin-bottom:20px}.inventory-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;background:#18231b;border-radius:9px}
 @media(min-width:650px){.collection-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+/* Motion system · transitions morbide e accessibili */
+:root{scroll-behavior:smooth}
+#app{animation:screenEnter .26s cubic-bezier(.2,.75,.25,1) both;transform-origin:top center}
+@keyframes screenEnter{from{opacity:0;transform:translate3d(0,9px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+#app>.hero,#app>.notice,#app>.card,#app>.post,#app>.grid,#app>.toolgrid,#app>.empty{animation:contentEnter .32s cubic-bezier(.2,.75,.25,1) both}
+#app>.hero{animation-delay:.015s}
+#app>.notice,#app>.card:nth-of-type(1){animation-delay:.035s}
+#app>.card:nth-of-type(2),#app>.post:nth-of-type(1){animation-delay:.055s}
+#app>.card:nth-of-type(3),#app>.post:nth-of-type(2){animation-delay:.075s}
+@keyframes contentEnter{from{opacity:0;transform:translate3d(0,7px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.card,.post,.tooltile,.action-item,.player-card,.tab,.btn{transition:transform .18s cubic-bezier(.2,.75,.25,1),border-color .18s ease,background-color .18s ease,box-shadow .18s ease,opacity .18s ease}
+.btn:active,.tooltile:active,.action-item:active{transform:scale(.975)}
+.tab{transition:color .2s ease,background-color .2s ease,transform .2s cubic-bezier(.2,.75,.25,1)}
+.tab.active{background:#173021}
+.tab.active .ico{transform:translateY(-1px) scale(1.06);transition:transform .2s ease,filter .2s ease}
+.action-sheet:not(.hide){animation:overlayEnter .18s ease-out both}
+.action-sheet:not(.hide) .action-sheet-inner{animation:sheetEnter .28s cubic-bezier(.18,.8,.25,1) both}
+@keyframes overlayEnter{from{opacity:0}to{opacity:1}}
+@keyframes sheetEnter{from{opacity:.7;transform:translate3d(0,22px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+.field,.table tr,.post{transition:border-color .18s ease,background-color .18s ease,box-shadow .18s ease}
+.field:focus{box-shadow:0 0 0 3px #00e67618}
+button:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .card:hover,.post:hover{border-color:#385a40}
+ .tooltile:hover,.action-item:hover{transform:translateY(-2px);border-color:#3c704b;box-shadow:0 8px 22px #0002}
+ .btn:hover{filter:brightness(1.06)}
+}
+@media(prefers-reduced-motion:reduce){
+ :root{scroll-behavior:auto}
+ #app,#app>* ,.action-sheet:not(.hide),.action-sheet:not(.hide) .action-sheet-inner{animation:none!important}
+ .card,.post,.tooltile,.action-item,.player-card,.tab,.btn,.field{transition:none!important}
+}
+
 </style></head><body><div id="routeProgress" aria-hidden="true"></div>
 <header class="top"><div class="brand"><div class="mark">S</div><div><b>LO SPOGLIATOIO</b><small>IL FANTACALCIO SI VIVE REALMENTE</small></div><button class="status" style="background:transparent;cursor:pointer" onclick="go('account')">ACCOUNT ↗</button></div></header>
 <main class="wrap" id="app"><section class="hero"><span class="pill">LO SPOGLIATOIO</span><h1 style="font-size:25px;margin:14px 0 6px">Caricamento della tua lega…</h1><p class="sub">Se questa schermata resta così, ricarica l’app. I dati salvati su questo dispositivo non vengono cancellati.</p><button class="btn" onclick="location.reload()">Ricarica app</button></section></main>
