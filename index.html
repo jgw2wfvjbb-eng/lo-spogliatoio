@@ -340,7 +340,7 @@ async function loadCloudLeagues(){
   finally{
     cloudLoadCount=Math.max(0,cloudLoadCount-1);
     cloudLoading=cloudLoadCount>0;
-    cloudInitialLoading=false;
+    if(cloudLoadCount===0)cloudInitialLoading=false;
     if(tab==='home')render();
   }
 }
