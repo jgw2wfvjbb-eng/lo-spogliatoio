@@ -33,7 +33,7 @@ jobs:
           const initial=await page.locator('#app').innerText();
           if(!initial.trim()) throw new Error('Home vuota: #app non contiene contenuto');
           // Simula la sincronizzazione iniziale senza collegarsi al database reale.
-          await page.evaluate(()=>{sbUser={id:'smoke-test-user'};cloudLoading=true;cloudInitialLoading=true;});
+          await page.evaluate(()=>{sbUser={id:'smoke-test-user'};cloudLoading=true;cloudInitialLoading=true;render();});
           for (const tab of ['home','league','paper','lineups','market','feed','studio','profile','myteam','notifications']) {
             await page.evaluate(t=>go(t),tab);
             const loading=await page.locator('#app').innerText();
