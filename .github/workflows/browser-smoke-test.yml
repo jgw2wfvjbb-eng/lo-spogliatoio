@@ -32,6 +32,14 @@ jobs:
           await page.waitForTimeout(1200);
           const initial=await page.locator('#app').innerText();
           if(!initial.trim()) throw new Error('Home vuota: #app non contiene contenuto');
+          // Simula la sincronizzazione iniziale senza collegarsi al database reale.
+          await page.evaluate(()=>{sbUser={id:'smoke-test-user'};cloudLoading=true;cloudInitialLoading=true;});
+          for (const tab of ['home','league','paper','lineups','market','feed','studio','profile','myteam','notifications']) {
+            await page.evaluate(t=>go(t),tab);
+            const loading=await page.locator('#app').innerText();
+            if(!loading.includes('Sincronizzazione della lega')) throw new Error('Skeleton iniziale assente nella sezione: '+tab);
+          }
+          await page.evaluate(()=>{sbUser=null;cloudLoading=false;cloudInitialLoading=false;go('home');});
           for (const tab of ['league','paper','home','lineups']) {
             await page.locator('[data-tab="'+tab+'"]').click();
             await page.waitForTimeout(150);
