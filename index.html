@@ -179,6 +179,23 @@ button:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 .action-sheet.closing .action-sheet-inner{transform:translate3d(0,18px,0) scale(.985);opacity:0;transition:transform .2s ease,opacity .16s ease}
 @media(prefers-reduced-motion:reduce){.action-sheet,.action-sheet.closing .action-sheet-inner{transition:none!important}}
 
+
+/* Refined navigation and tactile UI */
+html{scroll-padding-top:76px;scroll-padding-bottom:100px}
+body{overscroll-behavior-y:contain}
+.top{transition:background .2s ease,box-shadow .2s ease}
+.tabs{box-shadow:0 -10px 28px #0002}
+.tab:active{transform:scale(.94)}
+.tab.active{background:linear-gradient(180deg,#193324aa,#173021)}
+.tab.active .ico{animation:tabPop .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes tabPop{0%{transform:scale(.88)}65%{transform:scale(1.14)}100%{transform:scale(1.06)}}
+.card,.post,.tooltile,.player-card{backface-visibility:hidden}
+.btn{cursor:pointer;touch-action:manipulation}
+.btn:focus-visible,.tab:focus-visible,.tooltile:focus-visible,.action-item:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+#app{min-height:45vh}
+@media(max-width:649px){.wrap{padding-bottom:calc(94px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.tab.active .ico{animation:none!important}}
+
 </style></head><body><div id="routeProgress" aria-hidden="true"></div>
 <header class="top"><div class="brand"><div class="mark">S</div><div><b>LO SPOGLIATOIO</b><small>IL FANTACALCIO SI VIVE REALMENTE</small></div><button class="status" style="background:transparent;cursor:pointer" onclick="go('account')">ACCOUNT ↗</button></div></header>
 <main class="wrap" id="app"><section class="hero"><span class="pill">LO SPOGLIATOIO</span><h1 style="font-size:25px;margin:14px 0 6px">Caricamento della tua lega…</h1><p class="sub">Se questa schermata resta così, ricarica l’app. I dati salvati su questo dispositivo non vengono cancellati.</p><button class="btn" onclick="location.reload()">Ricarica app</button></section></main>
