@@ -532,7 +532,19 @@ let mode='poster',photo=null;function setMode(m){mode=m;drawGraphic()}function l
 render();
 if(cloudConfig.url&&cloudConfig.key&&window.supabase?.createClient){
   sb=window.supabase.createClient(cloudConfig.url,cloudConfig.key);
-  sb.auth.getSession().then(({data})=>{sbSession=data.session;sbUser=data.session?.user||null;if(sbUser)loadCloudLeagues().then(render);});
-  sb.auth.onAuthStateChange((_event,session)=>{sbSession=session;sbUser=session?.user||null;if(sbUser)loadCloudLeagues().then(render);else{cloudLeagues=[];render()}});
+  // Un solo listener: INITIAL_SESSION gestisce anche il ripristino della sessione salvata.
+  if(window.cloudAuthSubscription?.unsubscribe)window.cloudAuthSubscription.unsubscribe();
+  window.cloudAuthSubscription=sb.auth.onAuthStateChange((_event,session)=>{
+    const nextUser=session?.user||null;
+    const previousId=sbUser?.id||null;
+    sbSession=session;
+    sbUser=nextUser;
+    if(nextUser){
+      if(previousId!==nextUser.id||!cloudLeagues.length)loadCloudLeagues();
+    }else if(previousId){
+      clearCloudSessionData();
+      render();
+    }
+  }).data.subscription;
 }
 </script></body></html>
