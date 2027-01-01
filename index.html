@@ -261,7 +261,7 @@ async function connectCloud(){
   sb=window.supabase.createClient(url,key);
   const {data,error}=await sb.auth.getSession();
   if(error){cloudMessage=error.message}else{sbSession=data.session;sbUser=data.session?.user||null;cloudMessage='Database collegato.'}
-  if(window.cloudAuthSubscription?.unsubscribe)window.cloudAuthSubscription.unsubscribe();window.cloudAuthSubscription=sb.auth.onAuthStateChange((_event,session)=>{sbSession=session;sbUser=session?.user||null;if(sbUser){loadCloudLeagues()}else{clearCloudSessionData();render()}});
+  if(window.cloudAuthSubscription?.unsubscribe)window.cloudAuthSubscription.unsubscribe();window.cloudAuthSubscription=sb.auth.onAuthStateChange((_event,session)=>{const nextUser=session?.user||null;const previousId=sbUser?.id||null;sbSession=session;sbUser=nextUser;if(nextUser){if(previousId!==nextUser.id||!cloudLeagues.length)loadCloudLeagues()}else if(previousId){clearCloudSessionData();render()}}).data.subscription;
   if(sbUser)await loadCloudLeagues();
   render();
 }
