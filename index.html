@@ -348,6 +348,10 @@ async function loadCloudLeagues(){
   const showInitialSkeleton=cloudInitialLoading;
   if(showInitialSkeleton){cloudLoading=true;render();}
   try{await loadCloudLeaguesData();}
+  catch(error){
+    cloudMessage='Sincronizzazione non riuscita: '+(error?.message||String(error));
+    showToast('Problema di sincronizzazione. Riprova tra poco.');
+  }
   finally{
     cloudLoadCount=Math.max(0,cloudLoadCount-1);
     cloudLoading=cloudLoadCount>0;
