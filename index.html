@@ -261,7 +261,7 @@ async function connectCloud(){
   sb=window.supabase.createClient(url,key);
   const {data,error}=await sb.auth.getSession();
   if(error){cloudMessage=error.message}else{sbSession=data.session;sbUser=data.session?.user||null;cloudMessage='Database collegato.'}
-  sb.auth.onAuthStateChange((_event,session)=>{sbSession=session;sbUser=session?.user||null;if(sbUser)loadCloudLeagues();else{cloudLeagues=[];render()}});
+  if(window.cloudAuthSubscription?.unsubscribe)window.cloudAuthSubscription.unsubscribe();window.cloudAuthSubscription=sb.auth.onAuthStateChange((_event,session)=>{sbSession=session;sbUser=session?.user||null;if(sbUser){loadCloudLeagues()}else{clearCloudSessionData();render()}});
   if(sbUser)await loadCloudLeagues();
   render();
 }
@@ -281,7 +281,7 @@ async function resetPasswordCloud(){
   const email=(document.getElementById('authEmail')?.value||'').trim();if(!email){alert('Inserisci prima la tua email.');return}
   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:'https://jgw2wfvjbb-eng.github.io/lo-spogliatoio/'});cloudMessage=error?error.message:'Se l’email è registrata, riceverai le istruzioni per reimpostare la password.';render();
 }
-async function signOutCloud(){await sb.auth.signOut();sbUser=null;sbSession=null;cloudLeagues=[];cloudMessage='Sei uscito.';render()}
+function clearCloudSessionData(){cloudLeagues=[];cloudTeams=[];cloudMatches=[];cloudLineups=[];cloudPerformances=[];cloudArticles=[];cloudPosts=[];cloudComments=[];cloudReactions=[];cloudNotifications=[];cloudInterviews=[];cloudSocialEvents=[];cloudDirectMessages=[];cloudTradeProposals=[];cloudTradeMessages=[];sharedOffers=[];cloudCatalogPlayers=[];globalPerformances=[];globalCatalogPlayers=[];globalPlayerProfiles=[];playerEnrichmentQueue=[];collectionItems=[];isPlatformAdmin=false;cloudLoadCount=0;cloudLoading=false;cloudInitialLoading=true;}\nasync function signOutCloud(){if(sb?.auth){const {error}=await sb.auth.signOut();if(error){cloudMessage='Uscita non riuscita: '+error.message;render();return}}sbUser=null;sbSession=null;clearCloudSessionData();cloudMessage='Sei uscito.';render()}
 const JOGA_BENITO_ROSTER=[
   {name:'Martinez J',role:'P',club:'Inter'},
   {name:'Di Gennaro R',role:'P',club:'Inter'},
